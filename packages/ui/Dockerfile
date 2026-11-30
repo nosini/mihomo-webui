@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Standalone metacubexd panel (Nuxt node-server, ships only the dashboard).
+# Standalone mihomo-webui panel (Nuxt node-server, ships only the dashboard).
 # Build context MUST be the repo root: docker buildx build -f packages/ui/Dockerfile .
 
 # ---- Stage 1: build the Nuxt node-server output (on the builder's native arch) ----
@@ -9,7 +9,6 @@ WORKDIR /repo
 RUN corepack enable
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json ./
 COPY packages/ packages/
-COPY apps/ apps/
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @metacubexd/ui build
 # -> /repo/packages/ui/.output (Nitro node-server preset, serves the CSR panel)
