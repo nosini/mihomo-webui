@@ -148,10 +148,13 @@ function addField(
 
 // Build the runtime-settings form from the server schema and the values GET
 // /configs returned. A field is shown only when it is `x-runtime` and the
-// current config actually contains it. TUN is flattened one level.
+// current config actually contains it. TUN is flattened one level. Sections
+// follow `sectionOrder` (the server's settings navigation, or the built-in
+// order), with any section it does not list appended so nothing is hidden.
 export function buildRuntimeSections(
   schema: ConfigJsonSchema | null | undefined,
   config: Record<string, unknown> | null | undefined,
+  sectionOrder: readonly string[] = SCHEMA_SECTION_ORDER,
 ): SchemaFormSection[] {
   if (!schema?.properties || !config) return []
   const groups = new Map<string, SchemaFormField[]>()
@@ -185,11 +188,11 @@ export function buildRuntimeSections(
     })
   }
 
-  // Known sections in their usual order, then any section a newer mihomo
+  // Sections in the requested order, then any section a newer mihomo
   // introduces, so no runtime setting is left out.
-  const known = new Set<string>(SCHEMA_SECTION_ORDER)
+  const known = new Set<string>(sectionOrder)
   const order = [
-    ...SCHEMA_SECTION_ORDER.filter((section) => groups.has(section)),
+    ...sectionOrder.filter((section) => groups.has(section)),
     ...[...groups.keys()].filter((section) => !known.has(section)),
   ]
   return order.map((section) => ({

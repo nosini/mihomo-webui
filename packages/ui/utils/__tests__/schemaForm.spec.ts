@@ -167,6 +167,28 @@ describe('utils/schemaForm', () => {
       ])
     })
 
+    it('uses a supplied section order and appends unlisted sections', () => {
+      const sections = buildRuntimeSections(
+        schema,
+        {
+          mode: 'rule',
+          'allow-lan': true,
+          tun: { enable: true, stack: 'gvisor' },
+        },
+        ['tun', 'inbound'],
+      )
+
+      expect(sections.map((section) => section.id)).toEqual([
+        'tun',
+        'inbound',
+        'general',
+      ])
+      expect(sections[0]!.fields.map((field) => field.name)).toEqual([
+        'tun.enable',
+        'tun.stack',
+      ])
+    })
+
     it('returns nothing without a schema or config', () => {
       expect(buildRuntimeSections(null, { mode: 'rule' })).toEqual([])
       expect(buildRuntimeSections(schema, null)).toEqual([])

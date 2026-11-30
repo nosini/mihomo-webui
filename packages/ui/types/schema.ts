@@ -21,12 +21,21 @@ export interface ServerSchemaEndpoint {
   confirm?: boolean
 }
 
+export interface ServerSchemaNavItem {
+  id: string
+  title: string
+  icon?: string
+  endpoint?: string
+  sections?: string[]
+}
+
 export interface ServerSchemaDocument {
   version: number
   mihomo: string
   config: ConfigJsonSchema
   connections: { columns: ServerSchemaColumn[] }
   endpoints: ServerSchemaEndpoint[]
+  navigation?: ServerSchemaNavItem[]
 }
 
 export function isServerSchemaDocument(

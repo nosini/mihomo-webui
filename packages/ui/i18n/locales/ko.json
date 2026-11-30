@@ -708,5 +708,6 @@
   "schemaStatusFailed": "Failed to load",
   "schemaShowAll": "Show all",
   "schemaShowLess": "Show less",
+  "serverPageUnavailable": "This status page is not available.",
   "schemaRuleParams": "Accepts: {params}"
 }

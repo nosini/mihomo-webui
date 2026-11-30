@@ -21,6 +21,7 @@ import {
 import {
   buildConfigPatch,
   buildRuntimeSections,
+  SCHEMA_SECTION_ORDER,
   schemaSectionLabelKey,
 } from '~/utils/schemaForm'
 
@@ -51,10 +52,17 @@ const { data: serverSchemaDocument } = useServerSchemaQuery()
 const updateConfigMutation = useUpdateConfigMutation()
 
 const schemaConfig = computed(() => serverSchemaDocument.value?.config ?? null)
+const schemaSectionOrder = computed(() => {
+  const settings = serverSchemaDocument.value?.navigation?.find(
+    (item) => item.id === 'settings',
+  )
+  return settings?.sections?.length ? settings.sections : SCHEMA_SECTION_ORDER
+})
 const schemaSections = computed(() =>
   buildRuntimeSections(
     schemaConfig.value,
     backendConfig.value as unknown as Record<string, unknown> | null,
+    schemaSectionOrder.value,
   ),
 )
 

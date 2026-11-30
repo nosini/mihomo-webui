@@ -7,7 +7,10 @@ import { flattenJsonEntries } from '~/utils/schemaForm'
 
 defineOptions({ name: 'ServerStatusCard' })
 
-const props = defineProps<{ endpoint: ServerSchemaEndpoint }>()
+const props = defineProps<{
+  endpoint: ServerSchemaEndpoint
+  showAll?: boolean
+}>()
 
 const { t } = useI18n()
 
@@ -24,10 +27,10 @@ const { data, isLoading, isError } = useQuery({
   refetchInterval: 10_000,
 })
 
-const showAll = ref(false)
+const expanded = ref(false)
 const entries = computed(() => flattenJsonEntries(data.value))
 const visibleEntries = computed(() =>
-  showAll.value ? entries.value : entries.value.slice(0, 12),
+  props.showAll || expanded.value ? entries.value : entries.value.slice(0, 12),
 )
 </script>
 
@@ -68,11 +71,11 @@ const visibleEntries = computed(() =>
     </dl>
 
     <button
-      v-if="entries.length > 12"
+      v-if="!showAll && entries.length > 12"
       class="cursor-pointer self-start border-none bg-transparent p-0 text-xs font-medium text-primary hover:underline"
-      @click="showAll = !showAll"
+      @click="expanded = !expanded"
     >
-      {{ showAll ? t('schemaShowLess') : t('schemaShowAll') }}
+      {{ expanded ? t('schemaShowLess') : t('schemaShowAll') }}
     </button>
   </div>
 </template>

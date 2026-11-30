@@ -1,53 +1,21 @@
 <script setup lang="ts">
 import type { MobileNavReselectDetail } from '~/constants'
-import {
-  IconChartAreaLine,
-  IconFileStack,
-  IconGlobe,
-  IconHome,
-  IconNetwork,
-  IconPlus,
-  IconRuler,
-  IconServerCog,
-  IconSettings,
-  IconX,
-} from '@tabler/icons-vue'
+import { IconPlus, IconX } from '@tabler/icons-vue'
+import { useNavItems } from '~/composables/useNavItems'
 import { MOBILE_NAV_RESELECT_EVENT, ROUTES } from '~/constants'
 
 const { t } = useI18n()
 const route = useRoute()
-const { hasAgent } = useControlInfo()
+const navItems = useNavItems()
 
-// Primary 4 nav items (around the FAB)
-const primaryItems = computed(() => [
-  { href: '/overview', name: t('overview'), icon: IconHome },
-  { href: '/proxies', name: t('proxies'), icon: IconGlobe },
-  { href: '/rules', name: t('rules'), icon: IconRuler },
-  { href: '/connections', name: t('connections'), icon: IconNetwork },
-])
+// Primary 4 nav items (around the FAB); the rest live in the FAB popup.
+const primaryItems = computed(() => navItems.value.slice(0, 4))
 
 const leftPrimaryItems = computed(() => primaryItems.value.slice(0, 2))
 const rightPrimaryItems = computed(() => primaryItems.value.slice(2, 4))
 
 // Secondary items in the FAB popup
-const secondaryItems = computed(() => {
-  const items = [
-    { href: '/traffic', name: t('dataUsage'), icon: IconChartAreaLine },
-    { href: '/logs', name: t('logs'), icon: IconFileStack },
-    { href: '/config', name: t('config'), icon: IconSettings },
-  ]
-  // Desktop/server only: keep the Control Center reachable on narrow viewports
-  // (e.g. a phone hitting the server-mode dashboard). Hidden in the plain web
-  // dashboard, mirroring the desktop Sidebar gate.
-  if (hasAgent.value) {
-    items.push({
-      href: '/control',
-      name: t('controlCenter'),
-      icon: IconServerCog,
-    })
-  }
-  return items
-})
+const secondaryItems = computed(() => navItems.value.slice(4))
 
 const isActive = (href: string) => route.path === href
 

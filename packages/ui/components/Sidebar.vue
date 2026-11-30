@@ -3,24 +3,18 @@ import type { Component } from 'vue'
 import { autoUpdate, flip, offset, shift, useFloating } from '@floating-ui/vue'
 import {
   IconBolt,
-  IconChartAreaLine,
   IconChevronsLeft,
   IconChevronsRight,
-  IconFileCode,
-  IconFileStack,
   IconGlobe,
-  IconHome,
   IconMenu2,
-  IconNetwork,
   IconPower,
   IconReload,
   IconRoute,
   IconRuler,
-  IconServerCog,
-  IconSettings,
 } from '@tabler/icons-vue'
 import { toast } from 'vue-sonner'
 import { useMenuKeyboard } from '~/composables/useMenuKeyboard'
+import { useNavItems } from '~/composables/useNavItems'
 import {
   useConfigQuery,
   useUpdateConfigMutation,
@@ -31,34 +25,9 @@ const route = useRoute()
 const { t } = useI18n()
 const configStore = useConfigStore()
 const proxiesStore = useProxiesStore()
-const { hasAgent, hasFeature } = useControlInfo()
 const configActions = useConfigActions()
 
-const navItems = computed(() => {
-  const items = [
-    { href: '/overview', name: t('overview'), icon: IconHome },
-    { href: '/proxies', name: t('proxies'), icon: IconGlobe },
-    { href: '/rules', name: t('rules'), icon: IconRuler },
-    { href: '/connections', name: t('connections'), icon: IconNetwork },
-    { href: '/traffic', name: t('dataUsage'), icon: IconChartAreaLine },
-    { href: '/logs', name: t('logs'), icon: IconFileStack },
-    { href: '/config', name: t('config'), icon: IconSettings },
-  ]
-  if (hasFeature('profiles')) {
-    items.push({ href: '/profiles', name: t('profiles'), icon: IconFileCode })
-  }
-  // Desktop/server only: one entry point for everything the bundled agent
-  // manages (kernel lifecycle, version/geo, system proxy, network sections,
-  // runtime config, WebDAV backup). Hidden in the plain web dashboard.
-  if (hasAgent.value) {
-    items.push({
-      href: '/control',
-      name: t('controlCenter'),
-      icon: IconServerCog,
-    })
-  }
-  return items
-})
+const navItems = useNavItems()
 
 const isActive = (href: string) => route.path === href
 
