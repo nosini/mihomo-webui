@@ -1,5 +1,7 @@
 import type { Config, Rule, RuleProvider } from '~/types'
+import type { ServerSchemaDocument } from '~/types/schema'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { isServerSchemaDocument } from '~/types/schema'
 import { createManagedEndpointCheck } from '~/utils/managedEndpoint'
 import { toggleRuleDisabledAPI, useMockMode, useRequest } from './useApi'
 import { useControlApi } from './useControlApi'
@@ -23,6 +25,7 @@ export const queryKeys = {
   ruleProviders: ['rule-providers'] as const,
   config: ['config'] as const,
   version: ['version'] as const,
+  serverSchema: ['server-schema'] as const,
 }
 
 // Scope a query to the current endpoint so switching endpoints refetches
@@ -189,6 +192,32 @@ export function useVersionQuery() {
         .get('version')
         .json<{ version: string }>()
       return version
+    },
+  })
+}
+// ============== Server schema ==============
+
+// GET /schema: the config, option and endpoint description of mihomo builds
+// that advertise one. Resolves to null on stock mihomo (404), on an unknown
+// document version or on any error, so callers fall back to the bundled
+// schema. The document only changes with the mihomo binary; its URL carries a
+// content hash and the browser caches it.
+export function useServerSchemaQuery() {
+  const endpointStore = useEndpointStore()
+  return useQuery({
+    queryKey: useEndpointScopedKey(queryKeys.serverSchema),
+    enabled: computed(() => !!endpointStore.currentEndpoint),
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async (): Promise<ServerSchemaDocument | null> => {
+      try {
+        const document = await useRequest()
+          .get('schema', { timeout: 15000 })
+          .json<unknown>()
+        return isServerSchemaDocument(document) ? document : null
+      } catch {
+        return null
+      }
     },
   })
 }

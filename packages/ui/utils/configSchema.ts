@@ -1,4 +1,5 @@
 import metaSchema from 'meta-json-schema/schemas/meta-json-schema.json'
+import { serverConfigSchema as serverSchema } from '~/utils/serverConfigSchema'
 
 export interface ConfigJsonSchema {
   $ref?: string
@@ -23,11 +24,19 @@ export interface ConfigJsonSchema {
   [key: string]: unknown
 }
 
-const rootSchema = metaSchema as ConfigJsonSchema
+const bundledSchema = metaSchema as ConfigJsonSchema
+
+export function activeConfigSchema(): ConfigJsonSchema {
+  return serverSchema.value ?? bundledSchema
+}
+
+export function configSchemaSource(): 'server' | 'bundled' {
+  return serverSchema.value ? 'server' : 'bundled'
+}
 
 function refValue(ref: string): ConfigJsonSchema {
   if (!ref.startsWith('#/')) return {}
-  let current: unknown = rootSchema
+  let current: unknown = activeConfigSchema()
   for (const raw of ref.slice(2).split('/')) {
     const key = raw.replaceAll('~1', '/').replaceAll('~0', '~')
     if (typeof current !== 'object' || current === null) return {}
@@ -126,9 +135,37 @@ export function resolveConfigSchema(
   return resolved
 }
 
+// A top-level key the editors treat as its own section rather than part of
+// "general": nested objects, lists of objects, and authentication, matching
+// the sections of the bundled schema.
+function isServerSection(key: string, schema: ConfigJsonSchema): boolean {
+  if (key === 'authentication') return true
+  if (schema.type === 'object') return true
+  const items = schema.items
+  return (
+    schema.type === 'array' &&
+    !!items &&
+    (items.type === 'object' || items.$ref !== undefined)
+  )
+}
+
+function serverGeneralSchema(root: ConfigJsonSchema): ConfigJsonSchema {
+  const properties = Object.fromEntries(
+    Object.entries(root.properties ?? {}).filter(
+      ([key, schema]) => !isServerSection(key, schema),
+    ),
+  )
+  return { type: 'object', properties }
+}
+
 export function configSectionSchema(section: string): ConfigJsonSchema {
+  const server = serverSchema.value
+  if (server) {
+    if (section === 'general') return serverGeneralSchema(server)
+    return resolveConfigSchema(server.properties?.[section] ?? {})
+  }
   const definitions = (
-    rootSchema as { definitions?: Record<string, ConfigJsonSchema> }
+    bundledSchema as { definitions?: Record<string, ConfigJsonSchema> }
   ).definitions
   return resolveConfigSchema(definitions?.[section] ?? {})
 }

@@ -5,6 +5,9 @@ import { useKeyboardShortcuts } from '~/composables/useKeyboardShortcuts'
 const configStore = useConfigStore()
 const endpointStore = useEndpointStore()
 const globalStore = useGlobalStore()
+
+// Config schema advertised by the connected mihomo, if it has GET /schema.
+useServerSchema()
 const { isDesktop } = useDesktop()
 
 // Appearance: background image, custom theme colors, font
