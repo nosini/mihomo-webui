@@ -26,6 +26,7 @@ export const queryKeys = {
   config: ['config'] as const,
   version: ['version'] as const,
   serverSchema: ['server-schema'] as const,
+  serverEndpoint: ['server-endpoint'] as const,
 }
 
 // Scope a query to the current endpoint so switching endpoints refetches

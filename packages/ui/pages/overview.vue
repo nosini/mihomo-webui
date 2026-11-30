@@ -537,6 +537,9 @@ watch(
       }}</span>
     </div>
 
+    <!-- Server schema statuses and actions -->
+    <ServerSchemaCard />
+
     <!-- Charts Grid -->
     <div class="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
       <div

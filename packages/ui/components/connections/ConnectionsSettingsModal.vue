@@ -11,8 +11,12 @@ import { createConnectionsColumnSortableOptions } from './columnSortable'
 
 const props = defineProps<{
   allColumns: Array<{
-    id: CONNECTIONS_TABLE_ACCESSOR_KEY
+    id: string
     key: string
+  }>
+  schemaColumns: Array<{
+    id: string
+    label: string
   }>
   untaggedSourceIPs: string[]
 }>()
@@ -31,19 +35,21 @@ const newTagName = ref('')
 const columnOrder = computed({
   get: () => {
     // Merge store order with all columns (in case new columns were added)
-    const storeOrder = configStore.connectionsTableColumnOrder
+    const storeOrder: string[] = configStore.connectionsTableColumnOrder
     const allIds = props.allColumns.map((c) => c.id)
     const orderedIds = storeOrder.filter((id) => allIds.includes(id))
     const newIds = allIds.filter((id) => !storeOrder.includes(id))
     return [...orderedIds, ...newIds]
   },
   set: (val) => {
-    configStore.connectionsTableColumnOrder = [...val]
+    configStore.connectionsTableColumnOrder = [
+      ...val,
+    ] as CONNECTIONS_TABLE_ACCESSOR_KEY[]
   },
 })
 
 // Get column info by id
-function getColumnById(id: CONNECTIONS_TABLE_ACCESSOR_KEY) {
+function getColumnById(id: string) {
   return props.allColumns.find((c) => c.id === id)
 }
 
@@ -54,11 +60,31 @@ useSortable(
   createConnectionsColumnSortableOptions(),
 )
 
-function toggleColumnVisibility(colId: CONNECTIONS_TABLE_ACCESSOR_KEY) {
+function toggleColumnVisibility(colId: string) {
+  const visibility: Record<string, boolean | undefined> =
+    configStore.connectionsTableColumnVisibility
   configStore.connectionsTableColumnVisibility = {
     ...configStore.connectionsTableColumnVisibility,
-    [colId]: !configStore.connectionsTableColumnVisibility[colId],
+    [colId]: !visibility[colId],
   } as ConnectionsTableColumnVisibility
+}
+
+function isColumnVisible(colId: string): boolean {
+  return (
+    (
+      configStore.connectionsTableColumnVisibility as Record<
+        string,
+        boolean | undefined
+      >
+    )[colId] === true
+  )
+}
+
+function toggleSchemaColumnVisibility(colId: string) {
+  configStore.connectionsTableSchemaColumnVisibility = {
+    ...configStore.connectionsTableSchemaColumnVisibility,
+    [colId]: !configStore.connectionsTableSchemaColumnVisibility[colId],
+  }
 }
 
 function addTag() {
@@ -92,6 +118,7 @@ function resetSettings() {
   configStore.connectionsTableColumnOrder = [
     ...CONNECTIONS_TABLE_INITIAL_COLUMN_ORDER,
   ]
+  configStore.connectionsTableSchemaColumnVisibility = {}
 }
 
 defineExpose({
@@ -264,8 +291,40 @@ defineExpose({
               <input
                 type="checkbox"
                 class="peer h-0 w-0 opacity-0"
-                :checked="configStore.connectionsTableColumnVisibility[colId]"
+                :checked="isColumnVisible(colId)"
                 @change="toggleColumnVisibility(colId)"
+              />
+              <span
+                class="absolute inset-0 rounded-full bg-base-content/20 transition-all duration-200 peer-checked:bg-primary before:absolute before:top-1/2 before:left-0.5 before:h-3.5 before:w-3.5 before:-translate-y-1/2 before:rounded-full before:bg-base-100 before:shadow-sm before:transition-all before:duration-200 before:content-[''] peer-checked:before:left-[calc(100%-2px)] peer-checked:before:-translate-x-full"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="schemaColumns.length" class="flex flex-col">
+        <ConfigTitle with-divider>
+          {{ t('schemaColumns') }}
+        </ConfigTitle>
+        <div class="flex flex-col gap-1">
+          <div
+            v-for="col in schemaColumns"
+            :key="col.id"
+            class="flex items-center justify-between gap-2 rounded-lg bg-base-200/80 px-3 py-2 transition-colors duration-200 hover:bg-base-content/8"
+          >
+            <span class="min-w-0 truncate text-sm text-base-content">
+              {{ col.label }}
+            </span>
+            <label
+              class="relative inline-block h-5 w-9 shrink-0 cursor-pointer"
+            >
+              <input
+                type="checkbox"
+                class="peer h-0 w-0 opacity-0"
+                :checked="
+                  configStore.connectionsTableSchemaColumnVisibility[col.id]
+                "
+                @change="toggleSchemaColumnVisibility(col.id)"
               />
               <span
                 class="absolute inset-0 rounded-full bg-base-content/20 transition-all duration-200 peer-checked:bg-primary before:absolute before:top-1/2 before:left-0.5 before:h-3.5 before:w-3.5 before:-translate-y-1/2 before:rounded-full before:bg-base-100 before:shadow-sm before:transition-all before:duration-200 before:content-[''] peer-checked:before:left-[calc(100%-2px)] peer-checked:before:-translate-x-full"

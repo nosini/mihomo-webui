@@ -23,6 +23,7 @@ import {
   closeAllConnectionsAPI,
   closeSingleConnectionAPI,
 } from '~/composables/useApi'
+import { useServerSchemaQuery } from '~/composables/useQueries'
 import { CONNECTIONS_TABLE_ACCESSOR_KEY } from '~/constants'
 import {
   formatHostPort,
@@ -32,6 +33,11 @@ import {
 } from '~/utils'
 import { renderTwoLineCell } from '~/utils/connectionCells'
 import { downloadBlob } from '~/utils/download'
+import {
+  connectionValueAt,
+  extraConnectionColumns,
+  formatConnectionValue,
+} from '~/utils/schemaColumns'
 
 const { t, locale } = useI18n()
 
@@ -422,12 +428,45 @@ const allColumns: ConnectionColumn[] = [
   },
 ]
 
-const visibleColumns = computed(() => {
-  const order = configStore.connectionsTableColumnOrder
-  const visibility = configStore.connectionsTableColumnVisibility
+// Schema-provided extra columns. Only the ones the built-in columns do not
+// already show; they are hidden by default and persisted separately.
+const { data: serverSchema } = useServerSchemaQuery()
 
-  // Sort columns by order, then filter by visibility
-  return [...allColumns]
+const schemaColumns = computed<ConnectionColumn[]>(() => {
+  const columns = serverSchema.value?.connections?.columns ?? []
+  return extraConnectionColumns(columns).map((column) => ({
+    id: `schema:${column.key}`,
+    key: `schema:${column.key}`,
+    label: column.title,
+    groupable: false,
+    sortable: false,
+    render: (conn: Connection) =>
+      formatConnectionValue(connectionValueAt(conn, column.key)),
+  }))
+})
+
+const tableColumns = computed(() => [...allColumns, ...schemaColumns.value])
+
+const schemaColumnSettings = computed(() =>
+  schemaColumns.value.map((column) => ({
+    id: column.id,
+    label: column.label ?? column.key,
+  })),
+)
+
+function isSchemaColumn(col: ConnectionColumn): boolean {
+  return col.id.startsWith('schema:')
+}
+
+const visibleColumns = computed(() => {
+  const order: string[] = configStore.connectionsTableColumnOrder
+  const visibility: Record<string, boolean | undefined> =
+    configStore.connectionsTableColumnVisibility
+  const schemaVisibility = configStore.connectionsTableSchemaColumnVisibility
+
+  // Sort columns by order, then filter by visibility. Extra schema columns are
+  // appended in schema order after the built-in columns.
+  return [...tableColumns.value]
     .sort((a, b) => {
       const aIndex = order.indexOf(a.id)
       const bIndex = order.indexOf(b.id)
@@ -436,7 +475,11 @@ const visibleColumns = computed(() => {
       const bOrder = bIndex === -1 ? Infinity : bIndex
       return aOrder - bOrder
     })
-    .filter((col) => visibility[col.id] === true)
+    .filter((col) =>
+      isSchemaColumn(col)
+        ? schemaVisibility[col.id] === true
+        : visibility[col.id] === true,
+    )
 })
 
 const sortableColumns = computed(() => allColumns.filter((col) => col.sortable))
@@ -822,6 +865,7 @@ function exportConnectionsJSON() {
     <ConnectionsSettingsModal
       ref="settingsModal"
       :all-columns="allColumns"
+      :schema-columns="schemaColumnSettings"
       :untagged-source-i-ps="untaggedSourceIPs"
     />
 

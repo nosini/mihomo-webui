@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { VNode } from 'vue'
-import type { CONNECTIONS_TABLE_ACCESSOR_KEY } from '~/constants'
 import type { Connection } from '~/types'
 import {
   IconCheck,
@@ -15,8 +14,9 @@ import { copyText } from '~/utils/clipboard'
 
 // Column definition interface
 export interface ConnectionColumn {
-  id: CONNECTIONS_TABLE_ACCESSOR_KEY
+  id: string
   key: string
+  label?: string
   groupable: boolean
   sortable: boolean
   sortId?: string
@@ -60,8 +60,8 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  headerClick: [colId: CONNECTIONS_TABLE_ACCESSOR_KEY]
-  toggleGrouping: [colId: CONNECTIONS_TABLE_ACCESSOR_KEY]
+  headerClick: [colId: string]
+  toggleGrouping: [colId: string]
   toggleGroupExpanded: [key: string]
   rowClick: [conn: Connection]
 }>()
@@ -87,7 +87,7 @@ const isForceTable = computed(() => displayMode.value === 'table')
 // Size columns independently of live cell content. Automatic table layout
 // redistributes every column when a speed gains a digit or changes units.
 // em keeps the widths proportional to the configured table text size.
-const COLUMN_WIDTHS: Partial<Record<CONNECTIONS_TABLE_ACCESSOR_KEY, number>> = {
+const COLUMN_WIDTHS: Record<string, number> = {
   close: 6,
   ID: 26,
   host: 22,
@@ -104,13 +104,18 @@ const COLUMN_WIDTHS: Partial<Record<CONNECTIONS_TABLE_ACCESSOR_KEY, number>> = {
 // Width of the column being dragged. Saved to the store only on release, so
 // localStorage is not written on every pointer move.
 const draggedWidth = ref<{
-  id: CONNECTIONS_TABLE_ACCESSOR_KEY
+  id: string
   width: number
 } | null>(null)
 
 function columnWidth(col: ConnectionColumn): number {
   if (draggedWidth.value?.id === col.id) return draggedWidth.value.width
-  const saved = configStore.connectionsTableColumnWidths[col.id]
+  const saved = (
+    configStore.connectionsTableColumnWidths as Record<
+      string,
+      number | undefined
+    >
+  )[col.id]
   if (typeof saved === 'number' && Number.isFinite(saved) && saved > 0)
     return saved
   return COLUMN_WIDTHS[col.id] ?? 14
@@ -149,7 +154,7 @@ function startColumnResize(col: ConnectionColumn, e: PointerEvent) {
       configStore.connectionsTableColumnWidths = {
         ...configStore.connectionsTableColumnWidths,
         [col.id]: draggedWidth.value.width,
-      }
+      } as typeof configStore.connectionsTableColumnWidths
     }
     draggedWidth.value = null
   }
@@ -373,7 +378,7 @@ onUnmounted(() => {
                 }"
                 @click="emit('headerClick', col.id)"
               >
-                {{ t(col.key) }}
+                {{ col.label ?? t(col.key) }}
               </div>
               <IconSortAscending
                 v-if="isColumnSorted(col, sortColumn) && !sortDesc"
@@ -455,7 +460,7 @@ onUnmounted(() => {
                 class="conn-td-label mb-0.5 block text-[0.6875rem] tracking-wide uppercase md:hidden"
                 :class="{ hidden: isForceTable }"
               >
-                {{ t(col.key) }}
+                {{ col.label ?? t(col.key) }}
               </span>
               <div class="conn-cell-wrap">
                 <span

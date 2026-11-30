@@ -24,6 +24,7 @@ import { toast } from 'vue-sonner'
 import {
   useRuleProvidersQuery,
   useRulesQuery,
+  useServerSchemaQuery,
   useToggleRuleDisabledMutation,
   useUpdateRuleProviderMutation,
 } from '~/composables/useQueries'
@@ -35,6 +36,7 @@ import {
   getRuleFacets,
   sortRulesByOrderingType,
 } from '~/utils'
+import { normalizeRuleType } from '~/utils/ruleTypes'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -55,8 +57,43 @@ const {
 } = useRulesQuery()
 const { data: ruleProviders = ref([]), isLoading: isLoadingProviders } =
   useRuleProvidersQuery()
+const { data: serverSchema } = useServerSchemaQuery()
 const updateProviderMutation = useUpdateRuleProviderMutation()
 const toggleRuleDisabledMutation = useToggleRuleDisabledMutation()
+
+interface RuleTypeHint {
+  name: string
+  payload?: string
+  params?: string[]
+}
+
+const ruleTypeHints = computed(() => {
+  const definitions = serverSchema.value?.config?.$defs as
+    Record<string, unknown> | undefined
+  const ruleSchema = definitions?.rule as Record<string, unknown> | undefined
+  const types = ruleSchema?.['x-rule-types']
+  const hints = new Map<string, RuleTypeHint>()
+  if (!Array.isArray(types)) return hints
+  for (const entry of types) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const hint = entry as RuleTypeHint
+    if (typeof hint.name === 'string')
+      hints.set(normalizeRuleType(hint.name), hint)
+  }
+  return hints
+})
+
+// Tooltip for a rule's type badge: what its payload means and which extra
+// parameters the type accepts (not which ones this rule uses).
+function ruleTypeHint(type: string): string | undefined {
+  const hint = ruleTypeHints.value.get(normalizeRuleType(type))
+  if (!hint) return undefined
+  const parts: string[] = []
+  if (hint.payload) parts.push(hint.payload)
+  if (hint.params?.length)
+    parts.push(t('schemaRuleParams', { params: hint.params.join(', ') }))
+  return parts.join('\n')
+}
 
 const activeTab = ref<'rules' | 'ruleProviders'>('rules')
 const globalFilter = ref('')
@@ -531,6 +568,7 @@ async function openFullEditor() {
                       >
                         <span
                           class="shrink-0 rounded-md bg-primary/15 px-2 py-0.5 font-medium text-primary"
+                          :title="ruleTypeHint(item.data.type)"
                         >
                           {{ item.data.type }}
                         </span>

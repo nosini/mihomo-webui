@@ -128,6 +128,11 @@ export const useConfigStore = defineStore('config', () => {
       'connectionsTableColumnVisibility',
       CONNECTIONS_TABLE_INITIAL_COLUMN_VISIBILITY,
     )
+  // Schema-provided extra columns (id `schema:<key>`) are stored separately so
+  // the persisted built-in visibility/order keeps its existing shape.
+  const connectionsTableSchemaColumnVisibility = useLocalStorage<
+    Record<string, boolean>
+  >('connectionsTableSchemaColumnVisibility', {})
   const connectionsTableColumnOrder =
     useLocalStorage<ConnectionsTableColumnOrder>(
       'connectionsTableColumnOrder',
@@ -397,6 +402,7 @@ export const useConfigStore = defineStore('config', () => {
     // Connections
     connectionsTableSize,
     connectionsTableColumnVisibility,
+    connectionsTableSchemaColumnVisibility,
     connectionsTableColumnOrder,
     connectionsTableColumnWidths,
     connectionsDisplayMode,

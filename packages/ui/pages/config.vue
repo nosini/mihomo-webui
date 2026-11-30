@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Config } from '~/types'
+import { toast } from 'vue-sonner'
 import AppearanceSettingsSection from '~/components/config/AppearanceSettingsSection.vue'
 import CoreActionsCard from '~/components/config/CoreActionsCard.vue'
 import DnsQueryCard from '~/components/config/DnsQueryCard.vue'
@@ -8,6 +9,7 @@ import SettingsBackupSection from '~/components/config/SettingsBackupSection.vue
 import { PORT_FIELDS, useGeneralConfig } from '~/composables/useGeneralConfig'
 import {
   useConfigQuery,
+  useServerSchemaQuery,
   useUpdateConfigMutation,
   useVersionQuery,
 } from '~/composables/useQueries'
@@ -16,6 +18,11 @@ import {
   tunStackOptions,
   useTunConfig,
 } from '~/composables/useTunConfig'
+import {
+  buildConfigPatch,
+  buildRuntimeSections,
+  schemaSectionLabelKey,
+} from '~/utils/schemaForm'
 
 const { t } = useI18n()
 
@@ -40,7 +47,36 @@ const {
   isLoading: isLoadingVersion,
   isError: isErrorVersion,
 } = useVersionQuery()
+const { data: serverSchemaDocument } = useServerSchemaQuery()
 const updateConfigMutation = useUpdateConfigMutation()
+
+const schemaConfig = computed(() => serverSchemaDocument.value?.config ?? null)
+const schemaSections = computed(() =>
+  buildRuntimeSections(
+    schemaConfig.value,
+    backendConfig.value as unknown as Record<string, unknown> | null,
+  ),
+)
+
+async function onSchemaFieldCommit(name: string, value: unknown) {
+  const patch = buildConfigPatch(
+    name,
+    value,
+    backendConfig.value as unknown as Record<string, unknown> | null,
+  )
+  const [key, patchValue] = Object.entries(patch)[0] ?? []
+  if (!key) return
+  try {
+    await updateConfigMutation.mutateAsync({
+      key: key as keyof Config,
+      value: patchValue as any,
+    })
+  } catch (error) {
+    toast.error(t('schemaConfigSaveFailed'), {
+      description: error instanceof Error ? error.message : String(error),
+    })
+  }
+}
 
 // TUN PATCH (remote backends only — desktop routes through /api/control/tun).
 function saveTun(value: { enable?: boolean; stack?: string; device?: string }) {
@@ -329,7 +365,7 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
             <span>{{ t('coreConfig') }}</span>
           </div>
 
-          <div class="flex flex-col gap-3 p-4">
+          <div v-if="!schemaConfig" class="flex flex-col gap-3 p-4">
             <!-- Basic Settings -->
             <div class="flex flex-col gap-2">
               <div
@@ -658,6 +694,19 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
                 </div>
               </div>
             </template>
+          </div>
+
+          <div v-else class="flex flex-col gap-3 p-4">
+            <SchemaSection
+              v-for="section in schemaSections"
+              :key="section.id"
+              :title="t(schemaSectionLabelKey(section.id))"
+              :fields="section.fields"
+              @commit="onSchemaFieldCommit"
+            />
+            <p v-if="schemaSections.length === 0" class="text-sm opacity-60">
+              {{ t('noData') }}
+            </p>
           </div>
         </div>
 
