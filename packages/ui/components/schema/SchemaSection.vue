@@ -7,12 +7,19 @@ const props = defineProps<{
   title: string
   fields: SchemaFormField[]
   readOnly?: boolean
+  // Per-field commit counters. Bumping one remounts that field so its control
+  // shows the server's value again after a rejected or reverted commit.
+  revisions?: Record<string, number>
 }>()
 
 const emit = defineEmits<{ commit: [name: string, value: unknown] }>()
 
 function onUpdate(field: SchemaFormField, value: unknown) {
   emit('commit', field.name, value)
+}
+
+function fieldKey(field: SchemaFormField): string {
+  return `${field.name}:${props.revisions?.[field.name] ?? 0}`
 }
 </script>
 
@@ -28,7 +35,7 @@ function onUpdate(field: SchemaFormField, value: unknown) {
     <div class="flex flex-col gap-1 p-2">
       <SchemaField
         v-for="field in props.fields"
-        :key="field.name"
+        :key="fieldKey(field)"
         :name="field.name"
         :schema="field.schema"
         :model-value="field.value"

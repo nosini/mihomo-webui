@@ -93,23 +93,79 @@ export function schemaWidget(
   return 'json'
 }
 
+export type NumberInputError =
+  'not-a-number' | 'not-an-integer' | 'below-minimum' | 'above-maximum'
+
+export interface NumberInputResult {
+  value?: number
+  error?: NumberInputError
+}
+
+export interface ArrayInputResult {
+  value?: unknown[]
+  line?: number
+  error?: NumberInputError
+}
+
+// Number validation for a single input or array line. `type: integer` fields
+// reject fractions; minimum/maximum are enforced so a bad value is never
+// patched (PATCH /configs would kill a listener with it).
+export function parseNumberInput(
+  raw: string,
+  schema: ConfigJsonSchema | undefined,
+): NumberInputResult {
+  // Number('') is 0; an empty entry is not a number.
+  if (!raw.trim()) return { error: 'not-a-number' }
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return { error: 'not-a-number' }
+  if (schemaType(schema) === 'integer' && !Number.isInteger(value))
+    return { error: 'not-an-integer' }
+  if (typeof schema?.minimum === 'number' && value < schema.minimum)
+    return { error: 'below-minimum' }
+  if (typeof schema?.maximum === 'number' && value > schema.maximum)
+    return { error: 'above-maximum' }
+  return { value }
+}
+
 // One textarea item per line. Blank lines are dropped; integer/number item
-// schemas turn the remaining lines into numbers.
+// schemas turn the remaining lines into numbers. Any invalid line rejects the
+// whole edit (with its 1-based line number) instead of dropping lines.
 export function parseArrayInput(
   text: string,
   itemSchema?: ConfigJsonSchema,
-): unknown[] {
+): ArrayInputResult {
   const lines = text
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
   const itemType = schemaType(itemSchema)
-  if (itemType === 'integer' || itemType === 'number') {
-    return lines
-      .map((line) => Number(line))
-      .filter((value) => Number.isFinite(value))
+  if (itemType !== 'integer' && itemType !== 'number') return { value: lines }
+  const values: number[] = []
+  for (const [index, line] of lines.entries()) {
+    const result = parseNumberInput(line, itemSchema)
+    if (result.error) return { line: index + 1, error: result.error }
+    values.push(result.value!)
   }
-  return lines
+  return { value: values }
+}
+
+// Equal by content for arrays and plain objects, so an unchanged edit (e.g.
+// a trailing blank line in an array textarea) does not emit a spurious PATCH.
+export function schemaValuesEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+      return false
+    return a.every((item, index) => schemaValuesEqual(item, b[index]))
+  }
+  if (isRecord(a) && isRecord(b)) {
+    const keys = Object.keys(a)
+    if (keys.length !== Object.keys(b).length) return false
+    return keys.every(
+      (key) => Object.hasOwn(b, key) && schemaValuesEqual(a[key], b[key]),
+    )
+  }
+  return false
 }
 
 export function arrayInputText(value: unknown): string {

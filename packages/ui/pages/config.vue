@@ -66,6 +66,23 @@ const schemaSections = computed(() =>
   ),
 )
 
+// Commit round-trip bookkeeping: a rejected PATCH (or one the server silently
+// reverted) leaves the field's control showing the value the user typed, so
+// the committed field is remounted (via `revisions` in SchemaSection) to show
+// the current config value again.
+const syncRevisions = ref<Record<string, number>>({})
+const pendingSync = new Set<string>()
+// While a tun PATCH (and its refetch) is in flight the tun fields are locked:
+// a second tun edit must not carry the stale tun.enable from before the PATCH.
+const tunBusy = ref(false)
+
+function bumpSyncRevision(name: string) {
+  syncRevisions.value = {
+    ...syncRevisions.value,
+    [name]: (syncRevisions.value[name] ?? 0) + 1,
+  }
+}
+
 async function onSchemaFieldCommit(name: string, value: unknown) {
   const patch = buildConfigPatch(
     name,
@@ -74,17 +91,34 @@ async function onSchemaFieldCommit(name: string, value: unknown) {
   )
   const [key, patchValue] = Object.entries(patch)[0] ?? []
   if (!key) return
+  if (name.startsWith('tun.')) tunBusy.value = true
   try {
     await updateConfigMutation.mutateAsync({
       key: key as keyof Config,
       value: patchValue as any,
     })
+    // Same side-effect as the legacy form's saveMode: existing connections
+    // re-route under the new running mode.
+    if (name === 'mode') proxiesStore.closeAllConnections()
+    // The server may have silently reverted the value; resync once the
+    // refetched config lands.
+    pendingSync.add(name)
   } catch (error) {
     toast.error(t('schemaConfigSaveFailed'), {
       description: error instanceof Error ? error.message : String(error),
     })
+    bumpSyncRevision(name)
+    if (name.startsWith('tun.')) tunBusy.value = false
   }
 }
+
+// The refetch after a PATCH settles here: resync the committed fields and
+// unlock the tun fields (their values, including tun.enable, are fresh now).
+watch(backendConfig, () => {
+  for (const name of pendingSync) bumpSyncRevision(name)
+  pendingSync.clear()
+  tunBusy.value = false
+})
 
 // TUN PATCH (remote backends only — desktop routes through /api/control/tun).
 function saveTun(value: { enable?: boolean; stack?: string; device?: string }) {
@@ -710,6 +744,8 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
               :key="section.id"
               :title="t(schemaSectionLabelKey(section.id))"
               :fields="section.fields"
+              :read-only="section.id === 'tun' && tunBusy"
+              :revisions="syncRevisions"
               @commit="onSchemaFieldCommit"
             />
             <p v-if="schemaSections.length === 0" class="text-sm opacity-60">

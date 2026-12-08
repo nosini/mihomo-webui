@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import type { ConfigJsonSchema } from '~/utils/configSchema'
+import type { NumberInputResult } from '~/utils/schemaForm'
+import { toast } from 'vue-sonner'
 import {
   arrayInputText,
   isRecord,
   parseArrayInput,
+  parseNumberInput,
+  schemaValuesEqual,
   schemaWidget,
 } from '~/utils/schemaForm'
 
@@ -18,6 +22,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>()
 
+const { t } = useI18n()
+
 const widget = computed(() => schemaWidget(props.schema))
 const label = computed(() => props.schema.title ?? props.name)
 const description = computed(() => props.schema.description)
@@ -28,9 +34,15 @@ const enumOptions = computed(() => props.schema.enum ?? [])
 const minimum = computed(() =>
   typeof props.schema.minimum === 'number' ? props.schema.minimum : undefined,
 )
-const formatHint = computed(() =>
-  typeof props.schema.format === 'string' ? props.schema.format : undefined,
+const maximum = computed(() =>
+  typeof props.schema.maximum === 'number' ? props.schema.maximum : undefined,
 )
+// Array fields carry their format on `items` (e.g. route-address "cidr").
+const formatHint = computed(() => {
+  const format =
+    widget.value === 'array' ? props.schema.items?.format : props.schema.format
+  return typeof format === 'string' ? format : undefined
+})
 
 // mihomo reports some enums with different casing than it accepts (GET
 // /configs gives tun.stack "System", the schema lists "system"), so select the
@@ -42,6 +54,16 @@ const selectValue = computed(() => {
     (option) => String(option).toLowerCase() === current.toLowerCase(),
   )
   return match === undefined ? current : String(match)
+})
+// A value the schema does not list still gets an option, so the select shows
+// it instead of going blank.
+const extraEnumOption = computed(() => {
+  if (!selectValue.value) return ''
+  return enumOptions.value.some(
+    (option) => String(option) === selectValue.value,
+  )
+    ? ''
+    : selectValue.value
 })
 
 const objectValue = computed<Record<string, unknown>>(() =>
@@ -66,9 +88,25 @@ const jsonPreview = computed(() => {
   }
 })
 
-function commit(value: unknown) {
-  if (props.readOnly) return
+// Emits unless the parsed value equals the current one (arrays and objects by
+// content), so unchanged edits never send a PATCH. Returns whether it emitted.
+function commit(value: unknown): boolean {
+  if (props.readOnly) return false
+  if (schemaValuesEqual(value, props.modelValue)) return false
   emit('update:modelValue', value)
+  return true
+}
+
+function numberErrorMessage(
+  result: NumberInputResult,
+  schema: ConfigJsonSchema | undefined,
+): string {
+  if (result.error === 'below-minimum' && typeof schema?.minimum === 'number')
+    return t('schemaNumberBelowMinimum', { minimum: schema.minimum })
+  if (result.error === 'above-maximum' && typeof schema?.maximum === 'number')
+    return t('schemaNumberAboveMaximum', { maximum: schema.maximum })
+  if (result.error === 'not-an-integer') return t('schemaNumberNotAnInteger')
+  return t('schemaNumberNotANumber')
 }
 
 function onBoolean(event: Event) {
@@ -86,19 +124,37 @@ function onText(event: Event) {
 }
 
 function onNumber(event: Event) {
-  const raw = (event.target as HTMLInputElement).value.trim()
-  if (!raw) return
-  const value = Number(raw)
-  if (Number.isFinite(value)) commit(value)
+  const target = event.target as HTMLInputElement
+  const raw = target.value.trim()
+  // A cleared number input keeps the current value instead of staying blank.
+  if (!raw) {
+    target.value = textValue.value
+    return
+  }
+  const result = parseNumberInput(raw, props.schema)
+  if (result.error) {
+    target.value = textValue.value
+    toast.error(numberErrorMessage(result, props.schema))
+    return
+  }
+  commit(result.value)
 }
 
 function onArray(event: Event) {
-  commit(
-    parseArrayInput(
-      (event.target as HTMLTextAreaElement).value,
-      props.schema.items,
-    ),
-  )
+  const target = event.target as HTMLTextAreaElement
+  const result = parseArrayInput(target.value, props.schema.items)
+  if (result.error) {
+    target.value = textValue.value
+    toast.error(t('schemaArrayInvalidLine', { line: result.line }), {
+      description: numberErrorMessage(
+        { error: result.error },
+        props.schema.items,
+      ),
+    })
+    return
+  }
+  // An unchanged edit (e.g. a trailing blank line) keeps the canonical text.
+  if (!commit(result.value)) target.value = textValue.value
 }
 
 function updateObject(key: string, value: unknown) {
@@ -146,6 +202,9 @@ function updateObject(key: string, value: unknown) {
         :disabled="readOnly"
         @change="onSelect"
       >
+        <option v-if="extraEnumOption" :value="extraEnumOption">
+          {{ extraEnumOption }}
+        </option>
         <option
           v-for="option in enumOptions"
           :key="String(option)"
@@ -162,6 +221,7 @@ function updateObject(key: string, value: unknown) {
         class="input-bordered input w-32 shrink-0 font-mono input-sm"
         :value="textValue"
         :min="minimum"
+        :max="maximum"
         :disabled="readOnly"
         @change="onNumber"
       />

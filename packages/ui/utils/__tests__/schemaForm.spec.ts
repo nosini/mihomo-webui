@@ -6,6 +6,8 @@ import {
   buildRuntimeSections,
   flattenJsonEntries,
   parseArrayInput,
+  parseNumberInput,
+  schemaValuesEqual,
   schemaWidget,
 } from '../schemaForm'
 
@@ -42,22 +44,118 @@ describe('utils/schemaForm', () => {
     })
   })
 
+  describe('parseNumberInput', () => {
+    it('accepts numbers and integers', () => {
+      expect(parseNumberInput('7890', { type: 'integer' })).toEqual({
+        value: 7890,
+      })
+      expect(parseNumberInput(' 1500 ', { type: 'integer' })).toEqual({
+        value: 1500,
+      })
+      expect(parseNumberInput('0.5', { type: 'number' })).toEqual({
+        value: 0.5,
+      })
+    })
+
+    it('rejects values that are not numbers', () => {
+      expect(parseNumberInput('abc', { type: 'integer' })).toEqual({
+        error: 'not-a-number',
+      })
+      expect(parseNumberInput('', { type: 'integer' })).toEqual({
+        error: 'not-a-number',
+      })
+    })
+
+    it('rejects fractions for integer fields', () => {
+      expect(parseNumberInput('7890.5', { type: 'integer' })).toEqual({
+        error: 'not-an-integer',
+      })
+      expect(parseNumberInput('7890.5', { type: 'number' })).toEqual({
+        value: 7890.5,
+      })
+    })
+
+    it('enforces minimum and maximum', () => {
+      expect(parseNumberInput('-1', { type: 'integer', minimum: 0 })).toEqual({
+        error: 'below-minimum',
+      })
+      expect(
+        parseNumberInput('70000', { type: 'integer', maximum: 65535 }),
+      ).toEqual({ error: 'above-maximum' })
+      expect(
+        parseNumberInput('65535', {
+          type: 'integer',
+          minimum: 0,
+          maximum: 65535,
+        }),
+      ).toEqual({ value: 65535 })
+    })
+  })
+
   describe('parseArrayInput', () => {
     it('trims lines, drops empty lines and converts integer items', () => {
-      expect(parseArrayInput(' 1 \n\n2\n  \n3 ', { type: 'integer' })).toEqual([
-        1, 2, 3,
-      ])
+      expect(parseArrayInput(' 1 \n\n2\n  \n3 ', { type: 'integer' })).toEqual({
+        value: [1, 2, 3],
+      })
     })
 
     it('keeps string items as trimmed strings', () => {
       expect(
-        parseArrayInput(' example.com \n\n *.example.com ', { type: 'string' }),
-      ).toEqual(['example.com', '*.example.com'])
+        parseArrayInput(' example.com \n\n *.example.com ', {
+          type: 'string',
+        }),
+      ).toEqual({ value: ['example.com', '*.example.com'] })
+    })
+
+    it('rejects the whole edit when a line is invalid, with its number', () => {
+      expect(parseArrayInput('1000\n1001a', { type: 'integer' })).toEqual({
+        line: 2,
+        error: 'not-a-number',
+      })
+      expect(
+        parseArrayInput('-5\n1000.5\n1001', {
+          type: 'integer',
+          minimum: 0,
+        }),
+      ).toEqual({ line: 1, error: 'below-minimum' })
+    })
+
+    it('keeps every valid line when a later line is invalid', () => {
+      // The whole edit is rejected, so no value is returned at all.
+      const result = parseArrayInput('1000\n2000\ngarbage', { type: 'integer' })
+      expect(result.value).toBeUndefined()
+      expect(result.line).toBe(3)
     })
 
     it('renders an array back to one item per line', () => {
       expect(arrayInputText(['a', 2, false])).toBe('a\n2\nfalse')
       expect(arrayInputText(undefined)).toBe('')
+    })
+  })
+
+  describe('schemaValuesEqual', () => {
+    it('compares primitives by identity and arrays by content', () => {
+      expect(schemaValuesEqual('rule', 'rule')).toBe(true)
+      expect(schemaValuesEqual(7890, 7890)).toBe(true)
+      expect(schemaValuesEqual(7890, 7891)).toBe(false)
+      expect(schemaValuesEqual(['a', ''], ['a', ''])).toBe(true)
+      expect(schemaValuesEqual(['a'], ['a', ''])).toBe(false)
+      expect(schemaValuesEqual(['a', 'b'], ['b', 'a'])).toBe(false)
+      expect(schemaValuesEqual(['a'], 'a')).toBe(false)
+    })
+
+    it('compares plain objects by content', () => {
+      expect(
+        schemaValuesEqual(
+          { enable: true, stack: 'gvisor' },
+          {
+            stack: 'gvisor',
+            enable: true,
+          },
+        ),
+      ).toBe(true)
+      expect(schemaValuesEqual({ enable: true }, { enable: false })).toBe(false)
+      expect(schemaValuesEqual({ enable: true }, {})).toBe(false)
     })
   })
 
