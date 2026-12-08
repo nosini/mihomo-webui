@@ -48,7 +48,8 @@ const {
   isLoading: isLoadingVersion,
   isError: isErrorVersion,
 } = useVersionQuery()
-const { data: serverSchemaDocument } = useServerSchemaQuery()
+const { data: serverSchemaDocument, isLoading: isLoadingSchema } =
+  useServerSchemaQuery()
 const updateConfigMutation = useUpdateConfigMutation()
 
 const schemaConfig = computed(() => serverSchemaDocument.value?.config ?? null)
@@ -221,8 +222,11 @@ function switchEndpoint() {
   router.push('/setup')
 }
 
+// The Core Config card waits for the /schema probe too: without it the legacy
+// form flashes and is swapped for the schema-driven one when /schema resolves.
 const isLoading = computed(
-  () => isLoadingConfig.value || isLoadingVersion.value,
+  () =>
+    isLoadingConfig.value || isLoadingVersion.value || isLoadingSchema.value,
 )
 
 const isError = computed(() => isErrorConfig.value || isErrorVersion.value)

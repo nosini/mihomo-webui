@@ -221,7 +221,7 @@ describe('utils/schemaForm', () => {
       },
     }
 
-    it('groups only runtime fields that exist in the current config', () => {
+    it('groups only runtime fields, keeping tun keys the config omitted', () => {
       const sections = buildRuntimeSections(schema, {
         mode: 'rule',
         'allow-lan': true,
@@ -238,11 +238,57 @@ describe('utils/schemaForm', () => {
       expect(sections[1]!.fields.map((field) => field.name)).toEqual([
         'allow-lan',
       ])
+      // tun.mtu is missing from GET /configs (omitempty zero) but stays
+      // visible with an unset value; non-runtime auto-route is still skipped.
       expect(sections[2]!.fields.map((field) => field.name)).toEqual([
         'tun.enable',
         'tun.stack',
+        'tun.mtu',
       ])
       expect(sections[2]!.fields[1]!.value).toBe('gvisor')
+      expect(sections[2]!.fields[2]!.value).toBeUndefined()
+    })
+
+    it('shows omitted tun fields with the schema default or a zero value', () => {
+      const sections = buildRuntimeSections(
+        {
+          properties: {
+            tun: {
+              type: 'object',
+              properties: {
+                enable: { type: 'boolean', 'x-runtime': true },
+                'strict-route': { type: 'boolean', 'x-runtime': true },
+                mtu: { type: 'integer', 'x-runtime': true },
+                'route-address': {
+                  type: 'array',
+                  items: { type: 'string' },
+                  'x-runtime': true,
+                },
+                'dns-hijack': {
+                  type: 'array',
+                  items: { type: 'string' },
+                  default: ['0.0.0.0:53'],
+                  'x-runtime': true,
+                },
+              },
+            },
+          },
+        },
+        // Only enable survived GET /configs; the rest are omitempty zeroes.
+        { tun: { enable: false } },
+      )
+
+      expect(sections[0]!.fields.map((field) => field.name)).toEqual([
+        'tun.enable',
+        'tun.strict-route',
+        'tun.mtu',
+        'tun.route-address',
+        'tun.dns-hijack',
+      ])
+      expect(sections[0]!.fields[1]!.value).toBe(false)
+      expect(sections[0]!.fields[2]!.value).toBeUndefined()
+      expect(sections[0]!.fields[3]!.value).toEqual([])
+      expect(sections[0]!.fields[4]!.value).toEqual(['0.0.0.0:53'])
     })
 
     it('keeps sections it does not know, after the known ones', () => {
@@ -284,6 +330,7 @@ describe('utils/schemaForm', () => {
       expect(sections[0]!.fields.map((field) => field.name)).toEqual([
         'tun.enable',
         'tun.stack',
+        'tun.mtu',
       ])
     })
 

@@ -192,6 +192,24 @@ export function buildConfigPatch(
   return { [name]: value }
 }
 
+// GET /configs omits `omitempty` zero values, so a tun.* field that was
+// turned off or cleared would vanish from the form with no way back. Show
+// such fields with the schema default or a type-appropriate zero value.
+export function missingRuntimeValue(schema: ConfigJsonSchema): unknown {
+  if (schema.default !== undefined) return schema.default
+  switch (schemaType(schema)) {
+    case 'boolean':
+      return false
+    case 'string':
+      return ''
+    case 'array':
+      return []
+    default:
+      // Numbers stay unset: the input renders blank instead of a fake 0.
+      return undefined
+  }
+}
+
 function addField(
   groups: Map<string, SchemaFormField[]>,
   section: string,
@@ -221,11 +239,12 @@ export function buildRuntimeSections(
       if (!property.properties || !isRecord(currentTun)) continue
       for (const [tunKey, tunProperty] of Object.entries(property.properties)) {
         if (tunProperty['x-runtime'] !== true) continue
-        if (!Object.hasOwn(currentTun, tunKey)) continue
         addField(groups, 'tun', {
           name: `tun.${tunKey}`,
           schema: tunProperty,
-          value: currentTun[tunKey],
+          value: Object.hasOwn(currentTun, tunKey)
+            ? currentTun[tunKey]
+            : missingRuntimeValue(tunProperty),
         })
       }
       continue
