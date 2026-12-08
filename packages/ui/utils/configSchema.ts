@@ -1,3 +1,4 @@
+import { schemaSections } from '@metacubexd/config-editor'
 import metaSchema from 'meta-json-schema/schemas/meta-json-schema.json'
 import { serverConfigSchema as serverSchema } from '~/utils/serverConfigSchema'
 
@@ -122,7 +123,31 @@ export function resolveConfigSchema(
   }
   const alternatives = resolved.oneOf ?? resolved.anyOf
   if (alternatives?.length) {
-    const selected = alternatives.find((candidate) =>
+    let selected: ConfigJsonSchema | undefined
+    // mihomo tags its discriminated unions (proxy, proxy-group, listener)
+    // with the property that selects the branch; every variant carries the
+    // full `required` array, so a partial value is matched by its
+    // discriminator first, before the all-required-keys check.
+    const discriminator = resolved['x-discriminator']
+    if (
+      typeof discriminator === 'string' &&
+      typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value)
+    ) {
+      const object = value as Record<string, unknown>
+      const discriminatorValue = Object.hasOwn(object, discriminator)
+        ? object[discriminator]
+        : undefined
+      if (discriminatorValue !== undefined) {
+        selected = alternatives.find(
+          (candidate) =>
+            resolveConfigSchema(candidate, value).properties?.[discriminator]
+              ?.const === discriminatorValue,
+        )
+      }
+    }
+    selected ??= alternatives.find((candidate) =>
       matchesValue(resolveConfigSchema(candidate), value),
     )
     const { oneOf: _oneOf, anyOf: _anyOf, ...base } = resolved
@@ -138,24 +163,23 @@ export function resolveConfigSchema(
   return resolved
 }
 
-// A top-level key the editors treat as its own section rather than part of
-// "general": nested objects, lists of objects, and authentication, matching
-// the sections of the bundled schema.
-function isServerSection(key: string, schema: ConfigJsonSchema): boolean {
-  if (key === 'authentication') return true
-  if (schema.type === 'object') return true
-  const items = schema.items
-  return (
-    schema.type === 'array' &&
-    !!items &&
-    (items.type === 'object' || items.$ref !== undefined)
-  )
+// The sections the visual config editor manages explicitly (its settings
+// accordion plus the resource lists). A top-level key in this set is its own
+// section; everything else — including object keys the editor shows inside
+// "general" like external-controller-cors and geox-url — stays in "general"
+// no matter how a server schema models it.
+const SERVER_SECTION_KEYS = new Set<string>(
+  schemaSections.filter((section) => section !== 'general'),
+)
+
+function isServerSection(key: string): boolean {
+  return SERVER_SECTION_KEYS.has(key)
 }
 
 function serverGeneralSchema(root: ConfigJsonSchema): ConfigJsonSchema {
   const properties = Object.fromEntries(
     Object.entries(root.properties ?? {}).filter(
-      ([key, schema]) => !isServerSection(key, schema),
+      ([key]) => !isServerSection(key),
     ),
   )
   return { type: 'object', properties }

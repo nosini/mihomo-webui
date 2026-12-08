@@ -1,0 +1,499 @@
+{
+  "version": 1,
+  "mihomo": "1.10.0",
+  "config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "title": "Mode",
+        "description": "Traffic routing mode: rule, global or direct.",
+        "enum": ["direct", "global", "rule"],
+        "default": "rule",
+        "x-section": "general",
+        "x-runtime": true
+      },
+      "mixed-port": {
+        "type": "integer",
+        "title": "Mixed port",
+        "description": "Combined HTTP and SOCKS listener port; 0 disables it.",
+        "x-section": "inbound",
+        "x-runtime": true
+      },
+      "proxies": {
+        "type": "array",
+        "title": "Proxies",
+        "description": "Outbound proxy definitions.",
+        "items": {
+          "$ref": "#/$defs/proxy"
+        },
+        "x-section": "proxies"
+      },
+      "proxy-groups": {
+        "type": "array",
+        "title": "Proxy groups",
+        "description": "Groups that select proxies.",
+        "items": {
+          "$ref": "#/$defs/proxy-group"
+        },
+        "x-section": "proxies"
+      },
+      "listeners": {
+        "type": "array",
+        "title": "Listeners",
+        "description": "Additional inbound listeners.",
+        "items": {
+          "$ref": "#/$defs/listener"
+        },
+        "x-section": "inbound"
+      },
+      "tunnels": {
+        "type": "array",
+        "title": "Tunnels",
+        "description": "Tunnel definitions for the tunnel listener.",
+        "items": {
+          "x-go-type": "config.Tunnel"
+        },
+        "x-section": "inbound"
+      },
+      "external-controller-cors": {
+        "type": "object",
+        "title": "External controller CORS",
+        "description": "Cross-origin settings for the external controller.",
+        "properties": {
+          "allow-origins": {
+            "type": "array",
+            "title": "Allowed origins",
+            "items": {
+              "type": "string"
+            },
+            "default": ["*"]
+          },
+          "allow-private-network": {
+            "type": "boolean",
+            "title": "Allow private network",
+            "default": true
+          }
+        }
+      },
+      "geox-url": {
+        "type": "object",
+        "title": "GeoX URL",
+        "description": "Download URLs for the Geo databases.",
+        "properties": {
+          "geoip": {
+            "type": "string",
+            "title": "Geoip",
+            "default": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat"
+          },
+          "mmdb": {
+            "type": "string",
+            "title": "Mmdb",
+            "default": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb"
+          },
+          "geosite": {
+            "type": "string",
+            "title": "Geosite",
+            "default": "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat"
+          }
+        }
+      },
+      "tun": {
+        "type": "object",
+        "title": "TUN",
+        "description": "TUN device and routing settings.",
+        "properties": {
+          "enable": {
+            "type": "boolean",
+            "title": "Enable",
+            "description": "Create a TUN device and route traffic through it.",
+            "x-runtime": true
+          },
+          "stack": {
+            "type": "string",
+            "title": "Stack",
+            "description": "TCP/IP stack used by the TUN device.",
+            "enum": ["gvisor", "mips", "mixed", "system"],
+            "x-runtime": true
+          },
+          "mtu": {
+            "type": "integer",
+            "title": "MTU",
+            "description": "Maximum transmission unit of the TUN device.",
+            "x-runtime": true,
+            "minimum": 0
+          },
+          "dns-hijack": {
+            "type": "array",
+            "title": "DNS hijack",
+            "description": "Destination addresses whose DNS queries are hijacked.",
+            "items": {
+              "type": "string"
+            },
+            "default": ["0.0.0.0:53"],
+            "x-runtime": true
+          },
+          "route-address": {
+            "type": "array",
+            "title": "Route address",
+            "description": "Additional prefixes routed into the TUN device.",
+            "items": {
+              "type": "string",
+              "format": "cidr"
+            },
+            "x-runtime": true
+          },
+          "strict-route": {
+            "type": "boolean",
+            "title": "Strict route",
+            "description": "Drop traffic that would leave through another interface.",
+            "x-runtime": true
+          }
+        }
+      }
+    },
+    "$defs": {
+      "proxy": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/proxy.ss"
+          },
+          {
+            "$ref": "#/$defs/proxy.vmess"
+          },
+          {
+            "$ref": "#/$defs/proxy.direct"
+          }
+        ],
+        "x-discriminator": "type"
+      },
+      "proxy.ss": {
+        "type": "object",
+        "title": "ss",
+        "properties": {
+          "type": {
+            "const": "ss"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "cipher": {
+            "type": "string",
+            "title": "Cipher"
+          },
+          "udp": {
+            "type": "boolean",
+            "title": "UDP"
+          }
+        },
+        "required": ["type", "name", "server", "port", "password", "cipher"]
+      },
+      "proxy.vmess": {
+        "type": "object",
+        "title": "vmess",
+        "properties": {
+          "type": {
+            "const": "vmess"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "server": {
+            "type": "string",
+            "title": "Server"
+          },
+          "port": {
+            "type": "integer",
+            "title": "Port"
+          },
+          "uuid": {
+            "type": "string",
+            "title": "Uuid"
+          },
+          "alterId": {
+            "type": "integer",
+            "title": "Alter id"
+          },
+          "cipher": {
+            "type": "string",
+            "title": "Cipher"
+          },
+          "tls": {
+            "type": "boolean",
+            "title": "TLS"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "server",
+          "port",
+          "uuid",
+          "alterId",
+          "cipher"
+        ]
+      },
+      "proxy.direct": {
+        "type": "object",
+        "title": "direct",
+        "properties": {
+          "type": {
+            "const": "direct"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "required": ["type", "name"]
+      },
+      "proxy-group": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/proxy-group.url-test"
+          },
+          {
+            "$ref": "#/$defs/proxy-group.select"
+          }
+        ],
+        "x-discriminator": "type"
+      },
+      "proxy-group.url-test": {
+        "type": "object",
+        "title": "url-test",
+        "properties": {
+          "type": {
+            "const": "url-test"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "proxies": {
+            "type": "array",
+            "title": "Proxies",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "title": "URL"
+          },
+          "interval": {
+            "type": "integer",
+            "title": "Interval"
+          }
+        },
+        "required": ["name", "type"]
+      },
+      "proxy-group.select": {
+        "type": "object",
+        "title": "select",
+        "properties": {
+          "type": {
+            "const": "select"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "proxies": {
+            "type": "array",
+            "title": "Proxies",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["name", "type"]
+      },
+      "listener": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/listener.socks"
+          },
+          {
+            "$ref": "#/$defs/listener.tunnel"
+          },
+          {
+            "$ref": "#/$defs/listener.tun"
+          }
+        ],
+        "x-discriminator": "type"
+      },
+      "listener.socks": {
+        "type": "object",
+        "title": "socks",
+        "properties": {
+          "type": {
+            "const": "socks"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "listen": {
+            "type": "string",
+            "title": "Listen"
+          },
+          "port": {
+            "type": "string",
+            "title": "Port"
+          }
+        },
+        "required": ["type", "name"]
+      },
+      "listener.tunnel": {
+        "type": "object",
+        "title": "tunnel",
+        "properties": {
+          "type": {
+            "const": "tunnel"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "network": {
+            "type": "array",
+            "title": "Network",
+            "items": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "listen": {
+            "type": "string",
+            "title": "Listen"
+          },
+          "port": {
+            "type": "string",
+            "title": "Port"
+          }
+        },
+        "required": ["type", "name", "network", "target"]
+      },
+      "listener.tun": {
+        "type": "object",
+        "title": "tun",
+        "properties": {
+          "type": {
+            "const": "tun"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "device": {
+            "type": "string",
+            "title": "Device"
+          },
+          "stack": {
+            "type": "string",
+            "title": "Stack",
+            "enum": ["gvisor", "mips", "mixed", "system"]
+          }
+        },
+        "required": ["type", "name"]
+      }
+    }
+  },
+  "connections": {
+    "columns": [
+      {
+        "key": "metadata.network",
+        "title": "Network",
+        "type": "string"
+      },
+      {
+        "key": "metadata.type",
+        "title": "Type",
+        "type": "string"
+      },
+      {
+        "key": "metadata.sourceIP",
+        "title": "Source IP",
+        "type": "string"
+      },
+      {
+        "key": "metadata.destinationIP",
+        "title": "Destination IP",
+        "type": "string"
+      }
+    ]
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/process-lookup",
+      "title": "Process lookup",
+      "description": "Reports whether process lookup is working and where its answers come from.",
+      "kind": "status"
+    },
+    {
+      "method": "POST",
+      "path": "/cache/fakeip/flush",
+      "title": "Flush fake-IP cache",
+      "description": "Drops every fake-IP mapping and its cached host names.",
+      "kind": "action",
+      "confirm": true
+    },
+    {
+      "method": "POST",
+      "path": "/configs/geo",
+      "title": "Update Geo databases",
+      "description": "Downloads the configured GeoIP, GeoSite and ASN databases again.",
+      "kind": "action"
+    },
+    {
+      "method": "POST",
+      "path": "/restart",
+      "title": "Restart mihomo",
+      "description": "Restarts the process with its current arguments and configuration.",
+      "kind": "action",
+      "confirm": true
+    }
+  ],
+  "navigation": [
+    {
+      "id": "overview",
+      "title": "Overview",
+      "icon": "home"
+    },
+    {
+      "id": "settings",
+      "title": "Settings",
+      "icon": "settings",
+      "sections": [
+        "general",
+        "inbound",
+        "process",
+        "dns",
+        "tun",
+        "sniffer",
+        "geodata",
+        "controller",
+        "advanced"
+      ]
+    }
+  ]
+}

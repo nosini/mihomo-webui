@@ -28,16 +28,17 @@ const serverConfig: ConfigJsonSchema = {
   $defs: {
     proxy: {
       oneOf: [{ $ref: '#/$defs/proxy.ss' }, { $ref: '#/$defs/proxy.direct' }],
+      'x-discriminator': 'type',
     },
     'proxy.ss': {
       type: 'object',
       properties: { type: { const: 'ss' }, cipher: { type: 'string' } },
-      required: ['type'],
+      required: ['type', 'name'],
     },
     'proxy.direct': {
       type: 'object',
       properties: { type: { const: 'direct' } },
-      required: ['type'],
+      required: ['type', 'name'],
     },
   },
 }
@@ -74,6 +75,11 @@ describe('server config schema', () => {
       resolveConfigSchema(item, { type: 'ss', cipher: 'aes-128-gcm' })
         .properties,
     ).toHaveProperty('cipher')
+    // A partial { type: 'direct' } (name not filled in yet) only matches via
+    // the x-discriminator, never by falling back to the first variant.
+    expect(
+      resolveConfigSchema(item, { type: 'direct' }).properties?.type?.const,
+    ).toBe('direct')
     expect(
       resolveConfigSchema(item, { type: 'direct' }).properties,
     ).not.toHaveProperty('cipher')

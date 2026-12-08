@@ -15,6 +15,7 @@ import {
   hashConfigValue,
   openDocument,
   replaceDocumentData,
+  schemaSections,
 } from '@metacubexd/config-editor'
 import {
   IconAlertTriangle,
@@ -97,23 +98,19 @@ const draggedResource = ref<{
   name: string
 } | null>(null)
 
-const SETTINGS_SECTIONS = [
-  'general',
-  'experimental',
-  'profile',
-  'iptables',
-  'tls',
-  'listeners',
-  'hosts',
-  'ntp',
-  'dns',
-  'tun',
-  'tuic-server',
-  'authentication',
-  'tunnels',
-  'sniffer',
-  'clash-for-android',
-]
+// The settings accordion: the editor's section list minus the resource lists
+// (proxies, groups, providers, rules, sub-rules), which have their own UI.
+const RESOURCE_SECTION_KEYS = new Set([
+  'proxies',
+  'proxy-providers',
+  'proxy-groups',
+  'rule-providers',
+  'sub-rules',
+  'rules',
+])
+const SETTINGS_SECTIONS = schemaSections.filter(
+  (section) => !RESOURCE_SECTION_KEYS.has(section),
+)
 
 const dirty = computed(
   () =>
