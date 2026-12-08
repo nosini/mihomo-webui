@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Config } from '~/types'
+import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import AppearanceSettingsSection from '~/components/config/AppearanceSettingsSection.vue'
 import CoreActionsCard from '~/components/config/CoreActionsCard.vue'
@@ -8,6 +9,7 @@ import RecommendationSettingsSection from '~/components/config/RecommendationSet
 import SettingsBackupSection from '~/components/config/SettingsBackupSection.vue'
 import { PORT_FIELDS, useGeneralConfig } from '~/composables/useGeneralConfig'
 import {
+  queryKeys,
   useConfigQuery,
   useServerSchemaQuery,
   useUpdateConfigMutation,
@@ -18,6 +20,7 @@ import {
   tunStackOptions,
   useTunConfig,
 } from '~/composables/useTunConfig'
+import { controlErrorMessage } from '~/utils/controlError'
 import {
   buildConfigPatch,
   buildRuntimeSections,
@@ -80,10 +83,10 @@ function schemaSectionTitle(id: string): string {
 // the committed field is remounted (via `revisions` in SchemaSection) to show
 // the current config value again.
 const syncRevisions = ref<Record<string, number>>({})
-const pendingSync = new Set<string>()
 // While a tun PATCH (and its refetch) is in flight the tun fields are locked:
 // a second tun edit must not carry the stale tun.enable from before the PATCH.
 const tunBusy = ref(false)
+const queryClient = useQueryClient()
 
 function bumpSyncRevision(name: string) {
   syncRevisions.value = {
@@ -109,25 +112,23 @@ async function onSchemaFieldCommit(name: string, value: unknown) {
     // Same side-effect as the legacy form's saveMode: existing connections
     // re-route under the new running mode.
     if (name === 'mode') proxiesStore.closeAllConnections()
-    // The server may have silently reverted the value; resync once the
-    // refetched config lands.
-    pendingSync.add(name)
+    // The server may have silently reverted the value (e.g. a listener that
+    // failed to start). Wait for the refetch: when it returns the old value,
+    // structural sharing keeps the same object and nothing else would notice.
+    await queryClient
+      .refetchQueries({ queryKey: queryKeys.config })
+      .catch(() => {})
   } catch (error) {
     toast.error(t('schemaConfigSaveFailed'), {
-      description: error instanceof Error ? error.message : String(error),
+      description: controlErrorMessage(error),
     })
+  } finally {
+    // Show the server's value again, and unlock the tun fields now that
+    // tun.enable is fresh.
     bumpSyncRevision(name)
     if (name.startsWith('tun.')) tunBusy.value = false
   }
 }
-
-// The refetch after a PATCH settles here: resync the committed fields and
-// unlock the tun fields (their values, including tun.enable, are fresh now).
-watch(backendConfig, () => {
-  for (const name of pendingSync) bumpSyncRevision(name)
-  pendingSync.clear()
-  tunBusy.value = false
-})
 
 // TUN PATCH (remote backends only — desktop routes through /api/control/tun).
 function saveTun(value: { enable?: boolean; stack?: string; device?: string }) {

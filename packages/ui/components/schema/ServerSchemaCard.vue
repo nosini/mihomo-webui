@@ -33,6 +33,22 @@ function endpointKey(endpoint: ServerSchemaEndpoint): string {
   return `${endpoint.method}:${endpoint.path}`
 }
 
+// mihomo answers /restart before it re-executes itself, so everything cached
+// from the old process is stale. Refetching at once would hit the restart
+// window, so give the new process a moment first.
+function refreshAfterRestart() {
+  setTimeout(() => {
+    for (const queryKey of [
+      queryKeys.serverSchema,
+      queryKeys.config,
+      queryKeys.version,
+      queryKeys.serverEndpoint,
+    ]) {
+      void queryClient.invalidateQueries({ queryKey })
+    }
+  }, 2_000)
+}
+
 async function runAction(endpoint: ServerSchemaEndpoint) {
   // A schema action only runs with a validated method and path: the request
   // client also exposes non-HTTP properties an unvalidated method could
@@ -64,18 +80,12 @@ async function runAction(endpoint: ServerSchemaEndpoint) {
     await queryClient.invalidateQueries({
       queryKey: queryKeys.serverEndpoint,
     })
-    if (isRestartEndpoint(endpoint)) {
-      // mihomo restarted: everything cached from the old process is stale.
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.serverSchema,
-      })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.config })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.version })
-    }
+    if (isRestartEndpoint(endpoint)) refreshAfterRestart()
   } catch (error) {
     if (endpointStore.selectedEndpoint !== activeId) return
     if (isRestartEndpoint(endpoint) && isNetworkDropError(error)) {
       toast.info(t('schemaRestarting'))
+      refreshAfterRestart()
     } else {
       toast.error(t('schemaActionFailed', { title: endpoint.title }), {
         description: controlErrorMessage(error),

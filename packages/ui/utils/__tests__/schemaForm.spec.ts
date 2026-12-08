@@ -122,6 +122,13 @@ describe('utils/schemaForm', () => {
       ).toEqual({ line: 1, error: 'below-minimum' })
     })
 
+    it('counts blank lines in the reported line number', () => {
+      expect(parseArrayInput('1000\n\n1001a', { type: 'integer' })).toEqual({
+        line: 3,
+        error: 'not-a-number',
+      })
+    })
+
     it('keeps every valid line when a later line is invalid', () => {
       // The whole edit is rejected, so no value is returned at all.
       const result = parseArrayInput('1000\n2000\ngarbage', { type: 'integer' })

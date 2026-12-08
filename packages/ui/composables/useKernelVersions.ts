@@ -20,6 +20,8 @@ export function useKernelVersions() {
 
   // Drives the panel's v-if — same capability-gating pattern as the other panels.
   const available = computed(() => hasFeature('kernel-version'))
+  // Taken during setup: inject() is unavailable after the await in switch_.
+  const queryClient = useQueryClient()
 
   const versions = ref<string[]>([])
   const current = ref<string | undefined>(undefined)
@@ -55,7 +57,6 @@ export function useKernelVersions() {
       // The kernel restarts under a new binary — re-read the version list so
       // `current` reflects the switch, and re-probe /schema (the new binary
       // may serve a different document).
-      const queryClient = useQueryClient()
       void queryClient.invalidateQueries({
         queryKey: queryKeys.serverSchema,
       })

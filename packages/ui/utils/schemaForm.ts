@@ -147,16 +147,18 @@ export function parseArrayInput(
   text: string,
   itemSchema?: ConfigJsonSchema,
 ): ArrayInputResult {
+  // Keep each entry's textarea line number (1-based) for error messages.
   const lines = text
     .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
+    .map((line, index) => ({ text: line.trim(), number: index + 1 }))
+    .filter((line) => line.text.length > 0)
   const itemType = schemaType(itemSchema)
-  if (itemType !== 'integer' && itemType !== 'number') return { value: lines }
+  if (itemType !== 'integer' && itemType !== 'number')
+    return { value: lines.map((line) => line.text) }
   const values: number[] = []
-  for (const [index, line] of lines.entries()) {
-    const result = parseNumberInput(line, itemSchema)
-    if (result.error) return { line: index + 1, error: result.error }
+  for (const line of lines) {
+    const result = parseNumberInput(line.text, itemSchema)
+    if (result.error) return { line: line.number, error: result.error }
     values.push(result.value!)
   }
   return { value: values }
