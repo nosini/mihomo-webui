@@ -90,7 +90,8 @@ function ruleTypeHint(type: string): string | undefined {
   if (!hint) return undefined
   const parts: string[] = []
   if (hint.payload) parts.push(hint.payload)
-  if (hint.params?.length)
+  // `params` comes from the server document; a non-array must not reach join.
+  if (Array.isArray(hint.params) && hint.params.length)
     parts.push(t('schemaRuleParams', { params: hint.params.join(', ') }))
   return parts.join('\n')
 }

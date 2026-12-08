@@ -64,6 +64,9 @@ export function connectionValueAt(
   let current: unknown = connection
   for (const part of path.split('.')) {
     if (typeof current !== 'object' || current === null) return undefined
+    // Object.hasOwn: a column like "metadata.constructor" must not walk the
+    // prototype chain and render a native function into the row.
+    if (!Object.hasOwn(current, part)) return undefined
     current = (current as Record<string, unknown>)[part]
   }
   return current

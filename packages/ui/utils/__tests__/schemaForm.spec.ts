@@ -7,8 +7,10 @@ import {
   flattenJsonEntries,
   parseArrayInput,
   parseNumberInput,
+  schemaSectionLabelKey,
   schemaValuesEqual,
   schemaWidget,
+  titleCaseSection,
 } from '../schemaForm'
 
 describe('utils/schemaForm', () => {
@@ -338,6 +340,59 @@ describe('utils/schemaForm', () => {
       expect(buildRuntimeSections(null, { mode: 'rule' })).toEqual([])
       expect(buildRuntimeSections(schema, null)).toEqual([])
     })
+
+    it('skips malformed property entries instead of crashing', () => {
+      expect(
+        buildRuntimeSections(
+          {
+            properties: {
+              mode: null as unknown as ConfigJsonSchema,
+              tun: {
+                type: 'object',
+                properties: {
+                  enable: null as unknown as ConfigJsonSchema,
+                  stack: { type: 'string', 'x-runtime': true },
+                },
+              },
+            },
+          },
+          { tun: { stack: 'gvisor' } },
+        ),
+      ).toEqual([
+        {
+          id: 'tun',
+          fields: [
+            {
+              name: 'tun.stack',
+              schema: { type: 'string', 'x-runtime': true },
+              value: 'gvisor',
+            },
+          ],
+        },
+      ])
+    })
+  })
+
+  describe('schemaSectionLabelKey', () => {
+    it('maps known sections to their i18n key', () => {
+      expect(schemaSectionLabelKey('general')).toBe('schemaSectionGeneral')
+      expect(schemaSectionLabelKey('tun')).toBe('schemaSectionTun')
+    })
+
+    it('returns null for unknown sections and never a prototype property', () => {
+      expect(schemaSectionLabelKey('future')).toBeNull()
+      expect(schemaSectionLabelKey('toString')).toBeNull()
+      expect(schemaSectionLabelKey('constructor')).toBeNull()
+    })
+  })
+
+  describe('titleCaseSection', () => {
+    it('title-cases unknown section ids for their heading', () => {
+      expect(titleCaseSection('future-section')).toBe('Future Section')
+      expect(titleCaseSection('inbound')).toBe('Inbound')
+      expect(titleCaseSection('a_b c')).toBe('A B C')
+      expect(titleCaseSection('')).toBe('')
+    })
   })
 
   describe('flattenJsonEntries', () => {
@@ -354,6 +409,15 @@ describe('utils/schemaForm', () => {
         { key: 'build.tags', value: 'a, b' },
         { key: 'features', value: '' },
       ])
+    })
+
+    it('keeps an empty nested object as a {} row instead of dropping it', () => {
+      expect(flattenJsonEntries({ maps: {}, ready: true })).toEqual([
+        { key: 'maps', value: '{}' },
+        { key: 'ready', value: 'true' },
+      ])
+      // An empty root payload stays "no data".
+      expect(flattenJsonEntries({})).toEqual([])
     })
   })
 })

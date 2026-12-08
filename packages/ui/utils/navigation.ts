@@ -16,6 +16,7 @@ import {
   IconServerCog,
   IconSettings,
 } from '@tabler/icons-vue'
+import { isServerSchemaNavItem } from '~/types/schema'
 
 export interface NavItem {
   href: string
@@ -66,7 +67,10 @@ const SERVER_ICONS: Record<string, Component> = {
 }
 
 function serverIcon(name: string | undefined): Component {
-  return (name && SERVER_ICONS[name]) || IconApi
+  // Object.hasOwn: a server icon like "constructor" must not resolve to a
+  // prototype property and end up passed to <component :is>.
+  if (name && Object.hasOwn(SERVER_ICONS, name)) return SERVER_ICONS[name]!
+  return IconApi
 }
 
 function agentNavItems(options: NavOptions): NavItem[] {
@@ -98,17 +102,24 @@ function trafficNavItem(options: NavOptions): NavItem {
   }
 }
 
+// A navigation id doubles as the /server/[id] route parameter. '', '.', '..'
+// and ids containing '/' would resolve to another route, so they get no page.
+function isSafeServerId(id: string): boolean {
+  return id !== '' && id !== '.' && id !== '..' && !id.includes('/')
+}
+
 // Build the sidebar/mobile navigation from the server's list. When it does not
-// advertise one (older mihomo, or no /schema), keep the dashboard's own order.
-// Data usage is dashboard-only, so it is inserted after connections regardless
-// of whether the server listed it; agent pages always stay at the end.
+// advertise one (older mihomo, no /schema, or an empty list), keep the
+// dashboard's own order. Data usage is dashboard-only, so it is inserted after
+// connections regardless of whether the server listed it; agent pages always
+// stay at the end.
 export function buildNavItems(
   navigation: ServerSchemaNavItem[] | null | undefined,
   options: NavOptions,
 ): NavItem[] {
   const agentItems = agentNavItems(options)
 
-  if (!navigation) {
+  if (!Array.isArray(navigation) || navigation.length === 0) {
     return [
       ...['overview', 'proxies', 'rules', 'connections'].map((id) => ({
         href: KNOWN_NAV_ITEMS[id]!.href,
@@ -126,23 +137,31 @@ export function buildNavItems(
   }
 
   const items: NavItem[] = []
+  const seen = new Set<string>()
+  const push = (item: NavItem) => {
+    // Duplicate hrefs would collide :key in the sidebar and the bottom nav.
+    if (seen.has(item.href)) return
+    seen.add(item.href)
+    items.push(item)
+  }
 
   for (const item of navigation) {
+    if (!isServerSchemaNavItem(item)) continue
     const known = Object.hasOwn(KNOWN_NAV_ITEMS, item.id)
       ? KNOWN_NAV_ITEMS[item.id]
       : undefined
     if (known) {
-      items.push({
+      push({
         href: known.href,
         name: options.t(known.nameKey),
         icon: known.icon,
       })
       continue
     }
-    if (!item.endpoint) continue
-    items.push({
+    if (!item.endpoint || !isSafeServerId(item.id)) continue
+    push({
       href: `/server/${encodeURIComponent(item.id)}`,
-      name: item.title,
+      name: item.title || item.id,
       icon: serverIcon(item.icon),
     })
   }
@@ -150,10 +169,11 @@ export function buildNavItems(
   const connectionsIndex = items.findIndex(
     (item) => item.href === '/connections',
   )
+  const traffic = trafficNavItem(options)
   if (connectionsIndex === -1) {
-    items.push(trafficNavItem(options))
+    push(traffic)
   } else {
-    items.splice(connectionsIndex + 1, 0, trafficNavItem(options))
+    items.splice(connectionsIndex + 1, 0, traffic)
   }
 
   items.push(...agentItems)

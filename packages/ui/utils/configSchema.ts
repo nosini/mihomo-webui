@@ -40,6 +40,9 @@ function refValue(ref: string): ConfigJsonSchema {
   for (const raw of ref.slice(2).split('/')) {
     const key = raw.replaceAll('~1', '/').replaceAll('~0', '~')
     if (typeof current !== 'object' || current === null) return {}
+    // Object.hasOwn: a $ref like "#/constructor" must not resolve to a
+    // prototype property of the schema object.
+    if (!Object.hasOwn(current, key)) return {}
     current = (current as Record<string, unknown>)[key]
   }
   return (current ?? {}) as ConfigJsonSchema

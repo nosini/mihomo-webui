@@ -69,8 +69,16 @@ const extraEnumOption = computed(() => {
 const objectValue = computed<Record<string, unknown>>(() =>
   isRecord(props.modelValue) ? props.modelValue : {},
 )
-const objectProperties = computed(() =>
-  Object.entries(props.schema.properties ?? {}),
+const objectEntries = computed(() =>
+  Object.entries(props.schema.properties ?? {}).map(([key, property]) => ({
+    key,
+    property,
+    // Object.hasOwn: a schema property named like a prototype key must not
+    // read the prototype's value out of the object.
+    value: Object.hasOwn(objectValue.value, key)
+      ? objectValue.value[key]
+      : undefined,
+  })),
 )
 
 const textValue = computed(() => {
@@ -170,12 +178,16 @@ function updateObject(key: string, value: unknown) {
       <div class="min-w-0">
         <label
           v-if="widget !== 'boolean'"
-          :for="widget === 'json' ? undefined : inputId"
+          :for="widget === 'json' || widget === 'object' ? undefined : inputId"
           class="text-sm"
         >
           {{ label }}
         </label>
-        <span v-else class="text-sm">{{ label }}</span>
+        <!-- The label toggles the checkbox; the object widget has no single
+             control for it to point at. -->
+        <label v-else :for="inputId" class="text-sm">
+          {{ label }}
+        </label>
         <p
           v-if="description"
           class="mt-0.5 text-xs leading-relaxed break-words opacity-50"
@@ -255,13 +267,13 @@ function updateObject(key: string, value: unknown) {
       class="ml-2 flex flex-col gap-1 border-l border-base-content/10 pl-3"
     >
       <SchemaField
-        v-for="[key, property] in objectProperties"
-        :key="key"
-        :name="`${name}.${key}`"
-        :schema="property"
-        :model-value="objectValue[key]"
+        v-for="entry in objectEntries"
+        :key="entry.key"
+        :name="`${name}.${entry.key}`"
+        :schema="entry.property"
+        :model-value="entry.value"
         :read-only="readOnly"
-        @update:model-value="updateObject(key, $event)"
+        @update:model-value="updateObject(entry.key, $event)"
       />
     </div>
 

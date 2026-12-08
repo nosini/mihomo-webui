@@ -146,6 +146,70 @@ describe('utils/navigation', () => {
     ])
   })
 
+  it('falls back to the dashboard order for an empty navigation list', () => {
+    expect(buildNavItems([], options)).toEqual(buildNavItems(null, options))
+    expect(buildNavItems({} as never, options)).toEqual(
+      buildNavItems(null, options),
+    )
+  })
+
+  it('deduplicates items that resolve to the same href', () => {
+    const items = buildNavItems(
+      [nav('overview'), nav('overview'), nav('logs'), nav('logs')],
+      options,
+    )
+
+    expect(items.map((item) => item.href)).toEqual([
+      '/overview',
+      '/logs',
+      '/traffic',
+    ])
+  })
+
+  it('skips server pages whose id cannot be a route parameter', () => {
+    const items = buildNavItems(
+      [
+        nav('', { endpoint: '/a' }),
+        nav('.', { endpoint: '/a' }),
+        nav('..', { endpoint: '/a' }),
+        nav('a/b', { endpoint: '/a' }),
+        nav('safe-id', { endpoint: '/b' }),
+      ],
+      options,
+    )
+
+    expect(items.map((item) => item.href)).toEqual([
+      '/server/safe-id',
+      '/traffic',
+    ])
+  })
+
+  it('never resolves a prototype icon name', () => {
+    const items = buildNavItems(
+      [
+        nav('a', { icon: 'constructor', endpoint: '/a' }),
+        nav('b', { icon: 'toString', endpoint: '/b' }),
+        nav('c', { icon: '__proto__', endpoint: '/c' }),
+      ],
+      options,
+    )
+
+    for (const item of items.slice(0, 3)) expect(item.icon).toBe(IconApi)
+  })
+
+  it('uses the item title, or its id when the title is empty', () => {
+    const items = buildNavItems(
+      [nav('x', { title: '', endpoint: '/x' }), nav('y', { endpoint: '/y' })],
+      options,
+    )
+
+    expect(hrefsAndNames(items)).toEqual([
+      { href: '/server/x', name: 'x' },
+      { href: '/server/y', name: 'y' },
+      { href: '/traffic', name: 'dataUsage' },
+    ])
+  })
+
   it('uses the dashboard icons for known ids even when the server names another', () => {
     const items = buildNavItems(
       [nav('rules', { icon: 'cpu' }), nav('settings', { icon: 'server' })],

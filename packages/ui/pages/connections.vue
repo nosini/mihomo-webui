@@ -437,7 +437,7 @@ const schemaColumns = computed<ConnectionColumn[]>(() => {
   return extraConnectionColumns(columns).map((column) => ({
     id: `schema:${column.key}`,
     key: `schema:${column.key}`,
-    label: column.title,
+    label: column.title || column.key,
     groupable: false,
     sortable: false,
     render: (conn: Connection) =>

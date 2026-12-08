@@ -23,6 +23,7 @@ import {
   buildRuntimeSections,
   SCHEMA_SECTION_ORDER,
   schemaSectionLabelKey,
+  titleCaseSection,
 } from '~/utils/schemaForm'
 
 const { t } = useI18n()
@@ -66,6 +67,13 @@ const schemaSections = computed(() =>
     schemaSectionOrder.value,
   ),
 )
+
+// Known sections get their translated heading; a section a newer mihomo
+// introduces gets its id, title-cased, instead of a second "Advanced".
+function schemaSectionTitle(id: string): string {
+  const key = schemaSectionLabelKey(id)
+  return key === null ? titleCaseSection(id) : t(key)
+}
 
 // Commit round-trip bookkeeping: a rejected PATCH (or one the server silently
 // reverted) leaves the field's control showing the value the user typed, so
@@ -411,7 +419,12 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
             <span>{{ t('coreConfig') }}</span>
           </div>
 
-          <div v-if="!schemaConfig" class="flex flex-col gap-3 p-4">
+          <!-- A schema without any runtime field falls back to the built-in
+               form instead of an empty card. -->
+          <div
+            v-if="!schemaConfig || schemaSections.length === 0"
+            class="flex flex-col gap-3 p-4"
+          >
             <!-- Basic Settings -->
             <div class="flex flex-col gap-2">
               <div
@@ -746,15 +759,12 @@ const activeSection = ref<'core' | 'xd' | 'tools'>('core')
             <SchemaSection
               v-for="section in schemaSections"
               :key="section.id"
-              :title="t(schemaSectionLabelKey(section.id))"
+              :title="schemaSectionTitle(section.id)"
               :fields="section.fields"
               :read-only="section.id === 'tun' && tunBusy"
               :revisions="syncRevisions"
               @commit="onSchemaFieldCommit"
             />
-            <p v-if="schemaSections.length === 0" class="text-sm opacity-60">
-              {{ t('noData') }}
-            </p>
           </div>
         </div>
 

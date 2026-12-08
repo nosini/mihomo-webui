@@ -79,6 +79,14 @@ describe('server config schema', () => {
     ).not.toHaveProperty('cipher')
   })
 
+  it('resolves a $ref through prototype keys to an empty schema', () => {
+    setServerConfigSchema(serverConfig)
+    // A hostile or broken ref like "#/constructor" must not walk the
+    // prototype chain of the schema object.
+    expect(resolveConfigSchema({ $ref: '#/constructor' })).toEqual({})
+    expect(resolveConfigSchema({ $ref: '#/$defs/toString' })).toEqual({})
+  })
+
   it('accepts only known document versions', () => {
     const document = {
       version: 1,

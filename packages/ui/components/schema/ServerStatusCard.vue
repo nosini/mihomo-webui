@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { useRequest } from '~/composables/useApi'
 import { queryKeys } from '~/composables/useQueries'
 import { flattenJsonEntries } from '~/utils/schemaForm'
+import { isStatusEndpoint } from '~/utils/serverEndpoints'
 
 defineOptions({ name: 'ServerStatusCard' })
 
@@ -17,8 +18,9 @@ const endpointStore = useEndpointStore()
 
 // The key is built from the current props, so navigating between /server
 // pages reuses this component but never serves one page's payload (or writes
-// it into another page's cache entry). Enabled only while connected, so a
-// disconnect cannot fire an unprefixed request against our own origin.
+// it into another page's cache entry). Enabled only while connected to a
+// declared status endpoint, so a disconnect cannot fire an unprefixed request
+// against our own origin.
 const { data, isLoading, isError, refetch } = useQuery({
   queryKey: computed(() => [
     ...queryKeys.serverEndpoint,
@@ -30,7 +32,9 @@ const { data, isLoading, isError, refetch } = useQuery({
     const path = props.endpoint.path.replace(/^\/+/, '')
     return useRequest().get(path).json<unknown>()
   },
-  enabled: computed(() => !!endpointStore.currentEndpoint),
+  enabled: computed(
+    () => isStatusEndpoint(props.endpoint) && !!endpointStore.currentEndpoint,
+  ),
   refetchInterval: 10_000,
 })
 

@@ -11,6 +11,7 @@ import {
   isNetworkDropError,
   isRestartEndpoint,
 } from '~/utils/serverActions'
+import { isActionEndpoint, isStatusEndpoint } from '~/utils/serverEndpoints'
 
 defineOptions({ name: 'ServerSchemaCard' })
 
@@ -22,15 +23,10 @@ const { data: serverSchema } = useServerSchemaQuery()
 const busy = ref<Record<string, boolean>>({})
 
 const statusEndpoints = computed(() =>
-  (serverSchema.value?.endpoints ?? []).filter(
-    (endpoint) =>
-      endpoint.kind === 'status' && endpoint.method.toUpperCase() === 'GET',
-  ),
+  (serverSchema.value?.endpoints ?? []).filter(isStatusEndpoint),
 )
 const actionEndpoints = computed(() =>
-  (serverSchema.value?.endpoints ?? []).filter(
-    (endpoint) => endpoint.kind === 'action',
-  ),
+  (serverSchema.value?.endpoints ?? []).filter(isActionEndpoint),
 )
 
 function endpointKey(endpoint: ServerSchemaEndpoint): string {
@@ -38,6 +34,10 @@ function endpointKey(endpoint: ServerSchemaEndpoint): string {
 }
 
 async function runAction(endpoint: ServerSchemaEndpoint) {
+  // A schema action only runs with a validated method and path: the request
+  // client also exposes non-HTTP properties an unvalidated method could
+  // index into.
+  if (!isActionEndpoint(endpoint)) return
   const id = actionBusyKey(endpointStore.selectedEndpoint, endpoint)
   if (busy.value[id]) return
   if (
@@ -50,7 +50,7 @@ async function runAction(endpoint: ServerSchemaEndpoint) {
   const activeId = endpointStore.selectedEndpoint
   try {
     const method = endpoint.method.toLowerCase() as
-      'get' | 'post' | 'put' | 'patch' | 'delete'
+      'post' | 'put' | 'patch' | 'delete'
     // Long timeout, no retry: geo updates can take a while and a retried
     // PUT/DELETE would run the action twice.
     await useRequest()[method](endpoint.path.replace(/^\/+/, ''), {

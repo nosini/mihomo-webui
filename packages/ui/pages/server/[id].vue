@@ -2,6 +2,7 @@
 import type { ServerSchemaEndpoint } from '~/types/schema'
 import { IconArrowLeft } from '@tabler/icons-vue'
 import { useServerSchemaQuery } from '~/composables/useQueries'
+import { declaredStatusEndpoint } from '~/utils/serverEndpoints'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -12,26 +13,15 @@ const navItem = computed(() =>
   serverSchema.value?.navigation?.find((item) => item.id === pageId.value),
 )
 
-// Prefer the endpoint metadata from the document (it carries the description);
-// a navigation item may point at a status endpoint the document does not list,
-// so fall back to the item's own title and path.
-const endpoint = computed<ServerSchemaEndpoint | null>(() => {
-  const item = navItem.value
-  if (!item?.endpoint) return null
-  const match = serverSchema.value?.endpoints.find(
-    (candidate) =>
-      candidate.path === item.endpoint &&
-      candidate.method.toUpperCase() === 'GET',
-  )
-  return (
-    match ?? {
-      method: 'GET',
-      path: item.endpoint,
-      title: item.title,
-      kind: 'status',
-    }
-  )
-})
+// Only a status endpoint the document actually declares gets a page: an
+// undeclared path (or one declared as an action) is not polled on the user's
+// behalf.
+const endpoint = computed<ServerSchemaEndpoint | null>(() =>
+  declaredStatusEndpoint(
+    serverSchema.value?.endpoints,
+    navItem.value?.endpoint,
+  ),
+)
 
 useHead({
   title: computed(() => navItem.value?.title ?? t('serverPageUnavailable')),

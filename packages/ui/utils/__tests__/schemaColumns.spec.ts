@@ -94,6 +94,14 @@ describe('utils/schemaColumns', () => {
     expect(connectionValueAt(conn, 'metadata.host.length')).toBeUndefined()
   })
 
+  it('never walks the prototype chain on server-supplied keys', () => {
+    const conn = connection()
+    expect(connectionValueAt(conn, 'metadata.constructor')).toBeUndefined()
+    expect(connectionValueAt(conn, 'chains.forEach')).toBeUndefined()
+    expect(connectionValueAt(conn, '__proto__.polluted')).toBeUndefined()
+    expect(connectionValueAt(conn, 'rule.toString')).toBeUndefined()
+  })
+
   it('formats booleans, arrays and empty values for a cell', () => {
     expect(formatConnectionValue(true)).toBe('✓')
     expect(formatConnectionValue(false)).toBe('')

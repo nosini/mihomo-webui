@@ -44,8 +44,21 @@ const SECTION_I18N_KEYS: Record<string, string> = {
   advanced: 'schemaSectionAdvanced',
 }
 
-export function schemaSectionLabelKey(section: string): string {
-  return SECTION_I18N_KEYS[section] ?? 'schemaSectionAdvanced'
+export function schemaSectionLabelKey(section: string): string | null {
+  // Object.hasOwn: a section like "toString" must not resolve to a
+  // prototype property and end up passed to t().
+  return Object.hasOwn(SECTION_I18N_KEYS, section)
+    ? SECTION_I18N_KEYS[section]!
+    : null
+}
+
+// A section this build does not know still gets a readable heading.
+export function titleCaseSection(section: string): string {
+  return section
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -234,10 +247,12 @@ export function buildRuntimeSections(
   const groups = new Map<string, SchemaFormField[]>()
 
   for (const [key, property] of Object.entries(schema.properties)) {
+    if (!isRecord(property)) continue
     if (key === 'tun') {
       const currentTun = config.tun
       if (!property.properties || !isRecord(currentTun)) continue
       for (const [tunKey, tunProperty] of Object.entries(property.properties)) {
+        if (!isRecord(tunProperty)) continue
         if (tunProperty['x-runtime'] !== true) continue
         addField(groups, 'tun', {
           name: `tun.${tunKey}`,
@@ -284,9 +299,12 @@ function formatJsonValue(value: unknown): string {
 }
 
 // Flatten a status endpoint's JSON into dotted key/value rows. Arrays stay on
-// one row, joined with ", "; nested objects become `parent.child` rows.
+// one row, joined with ", "; nested objects become `parent.child` rows, and an
+// empty nested object keeps its row as "{}".
 export function flattenJsonEntries(value: unknown, prefix = ''): JsonEntry[] {
   if (isRecord(value)) {
+    if (prefix && Object.keys(value).length === 0)
+      return [{ key: prefix, value: '{}' }]
     return Object.entries(value).flatMap(([key, item]) =>
       flattenJsonEntries(item, prefix ? `${prefix}.${key}` : key),
     )
