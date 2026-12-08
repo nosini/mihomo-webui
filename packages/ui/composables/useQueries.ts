@@ -1,6 +1,7 @@
 import type { Config, Rule, RuleProvider } from '~/types'
 import type { ServerSchemaDocument } from '~/types/schema'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { HTTPError } from 'ky'
 import { isServerSchemaDocument } from '~/types/schema'
 import { createManagedEndpointCheck } from '~/utils/managedEndpoint'
 import { toggleRuleDisabledAPI, useMockMode, useRequest } from './useApi'
@@ -199,26 +200,46 @@ export function useVersionQuery() {
 // ============== Server schema ==============
 
 // GET /schema: the config, option and endpoint description of mihomo builds
-// that advertise one. Resolves to null on stock mihomo (404), on an unknown
-// document version or on any error, so callers fall back to the bundled
-// schema. The document only changes with the mihomo binary; its URL carries a
-// content hash and the browser caches it.
+// that advertise one. Resolves to null — the bundled-schema fallback — when
+// the backend has no /schema (404/405), on an unknown document version or on
+// an invalid document. Transient failures (network errors, 5xx) throw instead,
+// so the query re-probes later (mount, reconnect, invalidation) while callers
+// fall back meanwhile. The document only changes with the mihomo binary; its
+// URL carries a content hash and the browser caches it, so re-probing is
+// cheap.
 export function useServerSchemaQuery() {
   const endpointStore = useEndpointStore()
   return useQuery({
-    queryKey: useEndpointScopedKey(queryKeys.serverSchema),
+    // Scoped to the endpoint's id, url and secret: an in-place edit of the
+    // endpoint must re-probe /schema, not reuse the old backend's document.
+    queryKey: computed(() => [
+      ...queryKeys.serverSchema,
+      endpointStore.selectedEndpoint,
+      endpointStore.currentEndpoint?.url ?? '',
+      endpointStore.currentEndpoint?.secret ?? '',
+    ]),
     enabled: computed(() => !!endpointStore.currentEndpoint),
-    staleTime: Infinity,
+    staleTime: 5 * 60_000,
     retry: false,
+    // The document must stay structured-cloneable for Monaco's YAML worker;
+    // the deep reactivity wrapper would proxy it into something that is not.
+    shallow: true,
     queryFn: async (): Promise<ServerSchemaDocument | null> => {
+      let document: unknown
       try {
-        const document = await useRequest()
-          .get('schema', { timeout: 15000 })
+        document = await useRequest()
+          .get('schema', { timeout: 15000, retry: 0 })
           .json<unknown>()
-        return isServerSchemaDocument(document) ? document : null
-      } catch {
-        return null
+      } catch (error) {
+        if (
+          error instanceof HTTPError &&
+          (error.response.status === 404 || error.response.status === 405)
+        ) {
+          return null
+        }
+        throw error
       }
+      return isServerSchemaDocument(document) ? markRaw(document) : null
     },
   })
 }

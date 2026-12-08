@@ -1,5 +1,7 @@
 // packages/ui/composables/useKernelVersions.ts
+import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
+import { queryKeys } from '~/composables/useQueries'
 import { useControlApi } from './useControlApi'
 import { useControlInfo } from './useControlInfo'
 
@@ -51,7 +53,12 @@ export function useKernelVersions() {
     try {
       await api.switchKernel(version)
       // The kernel restarts under a new binary — re-read the version list so
-      // `current` reflects the switch.
+      // `current` reflects the switch, and re-probe /schema (the new binary
+      // may serve a different document).
+      const queryClient = useQueryClient()
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.serverSchema,
+      })
       await load()
       toast.success(t('kernelVersionSwitched', { version }))
     } catch (e) {

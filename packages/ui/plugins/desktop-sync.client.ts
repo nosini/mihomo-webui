@@ -21,6 +21,8 @@ export default defineNuxtPlugin({
       void queryClient.invalidateQueries({ queryKey: queryKeys.config })
       void queryClient.invalidateQueries({ queryKey: queryKeys.proxies })
       void queryClient.invalidateQueries({ queryKey: queryKeys.rules })
+      // The kernel may have (re)started serving /schema — re-probe it.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.serverSchema })
       void proxiesStore.fetchProxies().catch(() => {
         /* best-effort; ConnectionErrorBanner covers sustained failures */
       })

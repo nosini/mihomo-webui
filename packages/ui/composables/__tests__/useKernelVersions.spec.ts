@@ -17,6 +17,16 @@ vi.mock('../useControlInfo', () => ({
   }),
 }))
 
+// The kernel switch restarts mihomo under a new binary; the cached /schema
+// document must be re-probed.
+const invalidateQueries = vi.fn()
+vi.mock('@tanstack/vue-query', () => ({
+  useQueryClient: () => ({ invalidateQueries }),
+}))
+vi.mock('~/composables/useQueries', () => ({
+  queryKeys: { serverSchema: ['server-schema'] },
+}))
+
 // Failures must surface via toast — never swallowed. Hoisted so the mock
 // factory (which runs before the module body) can reference it.
 const { toast } = vi.hoisted(() => ({
@@ -95,6 +105,16 @@ describe('composables/useKernelVersions', () => {
     expect(api.getKernelVersions).toHaveBeenCalledTimes(2)
     expect(toast.success).toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('switch() invalidates the cached /schema document after a switch', async () => {
+    const k = useKernelVersions()
+    await k.load()
+    k.selected.value = 'v1.19.0'
+    await k.switch()
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['server-schema'],
+    })
   })
 
   it('switch() surfaces failures via toast.error and clears the busy flag', async () => {

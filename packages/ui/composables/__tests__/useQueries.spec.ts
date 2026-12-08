@@ -1,22 +1,30 @@
+import type { NormalizedOptions } from 'ky'
+import type { Ref } from 'vue'
+import type { ServerSchemaDocument } from '~/types/schema'
+import { HTTPError, TimeoutError } from 'ky'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import {
   applyConfigPatch,
   useEndpointScopedKey,
+  useServerSchemaQuery,
   useUpdateConfigMutation,
 } from '../useQueries'
 
 const mocks = vi.hoisted(() => ({
   patch: vi.fn(),
+  get: vi.fn(),
   getKernelStatus: vi.fn(),
   setConfigSection: vi.fn(),
   hasFeature: vi.fn(() => true),
   mockMode: false,
+  invalidateQueries: vi.fn(),
 }))
 
 vi.mock('@tanstack/vue-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries }),
   useMutation: (options: unknown) => options,
+  useQuery: (options: unknown) => options,
 }))
 vi.mock('../useControlApi', () => ({
   useControlApi: () => ({
@@ -31,7 +39,7 @@ vi.mock('../useControlInfo', () => ({
 // useQueries.ts imports ./useApi at module load; stub it so importing the
 // module under test has no side effects.
 vi.mock('../useApi', () => ({
-  useRequest: () => ({ patch: mocks.patch }),
+  useRequest: () => ({ patch: mocks.patch, get: mocks.get }),
   useMockMode: () => mocks.mockMode,
   toggleRuleDisabledAPI: vi.fn(),
 }))
@@ -237,6 +245,113 @@ describe('composables/useQueries', () => {
       mockEndpointStore.selectedEndpoint = 'endpoint-b'
 
       expect(key.value).toEqual(['config', 'endpoint-b'])
+    })
+  })
+
+  describe('useServerSchemaQuery', () => {
+    const options = () =>
+      useServerSchemaQuery() as unknown as {
+        queryKey: Ref<readonly string[]>
+        staleTime: number
+        shallow: boolean
+        queryFn: () => Promise<ServerSchemaDocument | null>
+      }
+
+    const schemaDocument = {
+      version: 1,
+      mihomo: 'test',
+      config: { properties: {} },
+      connections: { columns: [] },
+      endpoints: [],
+    }
+
+    const httpError = (status: number) =>
+      new HTTPError(
+        new Response(null, { status }),
+        new Request('http://localhost:9090/schema'),
+        { method: 'GET' } as unknown as NormalizedOptions,
+      )
+
+    it('scopes the key to the endpoint id, url and secret', () => {
+      expect(options().queryKey.value).toEqual([
+        'server-schema',
+        'endpoint-a',
+        'http://localhost:9090',
+        'managed-secret',
+      ])
+    })
+
+    it('rekeys when the endpoint url or secret is edited in place', () => {
+      const key = options().queryKey
+      mockEndpointStore.currentEndpoint!.secret = 'changed-secret'
+      expect(key.value).toEqual([
+        'server-schema',
+        'endpoint-a',
+        'http://localhost:9090',
+        'changed-secret',
+      ])
+    })
+
+    it('uses a bounded staleTime and a shallow, retry-free probe', () => {
+      const query = options()
+      expect(query.staleTime).toBeLessThan(Infinity)
+      expect(query.staleTime).toBeGreaterThan(0)
+      expect(query.shallow).toBe(true)
+    })
+
+    it('probes /schema once, without ky retries', async () => {
+      mocks.get.mockReturnValueOnce({ json: () => Promise.resolve(null) })
+      await options().queryFn()
+      expect(mocks.get).toHaveBeenCalledWith('schema', {
+        timeout: 15000,
+        retry: 0,
+      })
+    })
+
+    it('caches the fallback for 404/405 (backend without /schema)', async () => {
+      mocks.get.mockReturnValueOnce({
+        json: () => Promise.reject(httpError(404)),
+      })
+      await expect(options().queryFn()).resolves.toBeNull()
+      mocks.get.mockReturnValueOnce({
+        json: () => Promise.reject(httpError(405)),
+      })
+      await expect(options().queryFn()).resolves.toBeNull()
+    })
+
+    it('caches the fallback for an unsupported or invalid document', async () => {
+      mocks.get.mockReturnValueOnce({
+        json: () => Promise.resolve({ version: 2 }),
+      })
+      await expect(options().queryFn()).resolves.toBeNull()
+    })
+
+    it('throws on 5xx and network errors so the query re-probes later', async () => {
+      mocks.get.mockReturnValueOnce({
+        json: () => Promise.reject(httpError(503)),
+      })
+      await expect(options().queryFn()).rejects.toBeInstanceOf(HTTPError)
+      mocks.get.mockReturnValueOnce({
+        json: () =>
+          Promise.reject(
+            new TimeoutError(new Request('http://localhost:9090/schema')),
+          ),
+      })
+      await expect(options().queryFn()).rejects.toBeInstanceOf(TimeoutError)
+    })
+
+    it('returns a document that stays structured-cloneable through reactivity', async () => {
+      mocks.get.mockReturnValueOnce({
+        json: () => Promise.resolve(schemaDocument),
+      })
+      const document = await options().queryFn()
+      expect(document).toBe(schemaDocument)
+      // The Monaco YAML worker structured-clones the document; a proxied
+      // one would throw DataCloneError (D-01).
+      expect(() => structuredClone(reactive(document as object))).not.toThrow()
+      expect(() =>
+        structuredClone(reactive(structuredClone(schemaDocument))),
+      ).toThrow()
     })
   })
 

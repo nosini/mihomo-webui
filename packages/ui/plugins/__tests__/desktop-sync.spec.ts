@@ -17,6 +17,7 @@ vi.mock('~/composables/useQueries', () => ({
     config: ['config'],
     proxies: ['proxies'],
     rules: ['rules'],
+    serverSchema: ['server-schema'],
   },
 }))
 
@@ -67,6 +68,10 @@ describe('plugins/desktop-sync.client', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['config'] })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['proxies'] })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['rules'] })
+    // The kernel may have (re)started serving /schema; re-probe it.
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: ['server-schema'],
+    })
     expect(fetchProxies).toHaveBeenCalled()
   })
 

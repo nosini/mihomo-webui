@@ -49,7 +49,11 @@ export function ensureMonacoYaml() {
     format: { enable: true },
     schemas: yamlSchemas(),
   })
-  // Follow the connected mihomo's /schema (or the bundled fallback).
-  watch(activeConfigSchema, () => yaml.update({ schemas: yamlSchemas() }))
+  // Follow the connected mihomo's /schema (or the bundled fallback). An
+  // update that fails (e.g. the worker is gone) must not surface as an
+  // unhandled rejection; validation simply keeps the previous schemas.
+  watch(activeConfigSchema, () => {
+    void yaml.update({ schemas: yamlSchemas() }).catch(() => {})
+  })
   return monaco
 }
