@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import type { ServerSchemaEndpoint } from '~/types/schema'
 import { IconPlugConnected, IconServer } from '@tabler/icons-vue'
+import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { useRequest } from '~/composables/useApi'
-import { useServerSchemaQuery } from '~/composables/useQueries'
+import { queryKeys, useServerSchemaQuery } from '~/composables/useQueries'
+import { controlErrorMessage } from '~/utils/controlError'
+import {
+  actionBusyKey,
+  isNetworkDropError,
+  isRestartEndpoint,
+} from '~/utils/serverActions'
 
 defineOptions({ name: 'ServerSchemaCard' })
 
 const { t } = useI18n()
+const queryClient = useQueryClient()
+const endpointStore = useEndpointStore()
 const { data: serverSchema } = useServerSchemaQuery()
 
 const busy = ref<Record<string, boolean>>({})
@@ -24,29 +33,54 @@ const actionEndpoints = computed(() =>
   ),
 )
 
-function endpointId(endpoint: ServerSchemaEndpoint) {
+function endpointKey(endpoint: ServerSchemaEndpoint): string {
   return `${endpoint.method}:${endpoint.path}`
 }
 
 async function runAction(endpoint: ServerSchemaEndpoint) {
+  const id = actionBusyKey(endpointStore.selectedEndpoint, endpoint)
+  if (busy.value[id]) return
   if (
     endpoint.confirm &&
     !confirm(t('schemaActionConfirm', { title: endpoint.title }))
   ) {
     return
   }
-  const id = endpointId(endpoint)
   busy.value = { ...busy.value, [id]: true }
+  const activeId = endpointStore.selectedEndpoint
   try {
     const method = endpoint.method.toLowerCase() as
       'get' | 'post' | 'put' | 'patch' | 'delete'
-    // A fresh client per request, so it targets the endpoint selected now.
-    await useRequest()[method](endpoint.path.replace(/^\/+/, ''))
-    toast.success(t('schemaActionSucceeded', { title: endpoint.title }))
-  } catch (error) {
-    toast.error(t('schemaActionFailed', { title: endpoint.title }), {
-      description: error instanceof Error ? error.message : String(error),
+    // Long timeout, no retry: geo updates can take a while and a retried
+    // PUT/DELETE would run the action twice.
+    await useRequest()[method](endpoint.path.replace(/^\/+/, ''), {
+      timeout: 120_000,
+      retry: 0,
     })
+    // The user may have switched endpoints while the request was in flight;
+    // a stale result must not toast or invalidate under the new one.
+    if (endpointStore.selectedEndpoint !== activeId) return
+    toast.success(t('schemaActionSucceeded', { title: endpoint.title }))
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.serverEndpoint,
+    })
+    if (isRestartEndpoint(endpoint)) {
+      // mihomo restarted: everything cached from the old process is stale.
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.serverSchema,
+      })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.config })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.version })
+    }
+  } catch (error) {
+    if (endpointStore.selectedEndpoint !== activeId) return
+    if (isRestartEndpoint(endpoint) && isNetworkDropError(error)) {
+      toast.info(t('schemaRestarting'))
+    } else {
+      toast.error(t('schemaActionFailed', { title: endpoint.title }), {
+        description: controlErrorMessage(error),
+      })
+    }
   } finally {
     busy.value = { ...busy.value, [id]: false }
   }
@@ -69,9 +103,9 @@ async function runAction(endpoint: ServerSchemaEndpoint) {
     >
       <Button
         v-for="endpoint in actionEndpoints"
-        :key="endpointId(endpoint)"
+        :key="endpointKey(endpoint)"
         class="btn-outline btn-primary btn-sm"
-        :loading="busy[endpointId(endpoint)]"
+        :loading="busy[actionBusyKey(endpointStore.selectedEndpoint, endpoint)]"
         :title="endpoint.description"
         @click="runAction(endpoint)"
       >
@@ -83,7 +117,7 @@ async function runAction(endpoint: ServerSchemaEndpoint) {
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       <ServerStatusCard
         v-for="endpoint in statusEndpoints"
-        :key="endpointId(endpoint)"
+        :key="endpointKey(endpoint)"
         :endpoint="endpoint"
       />
     </div>

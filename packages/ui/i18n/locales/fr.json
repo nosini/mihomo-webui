@@ -710,6 +710,7 @@
   "schemaActionConfirm": "Run \"{title}\"?",
   "schemaActionSucceeded": "{title} completed",
   "schemaActionFailed": "{title} failed",
+  "schemaRestarting": "mihomo is restarting",
   "schemaStatusFailed": "Failed to load",
   "schemaShowAll": "Show all",
   "schemaShowLess": "Show less",

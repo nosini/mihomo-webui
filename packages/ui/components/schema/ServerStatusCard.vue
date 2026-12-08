@@ -2,7 +2,7 @@
 import type { ServerSchemaEndpoint } from '~/types/schema'
 import { useQuery } from '@tanstack/vue-query'
 import { useRequest } from '~/composables/useApi'
-import { queryKeys, useEndpointScopedKey } from '~/composables/useQueries'
+import { queryKeys } from '~/composables/useQueries'
 import { flattenJsonEntries } from '~/utils/schemaForm'
 
 defineOptions({ name: 'ServerStatusCard' })
@@ -13,21 +13,34 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const endpointStore = useEndpointStore()
 
-const { data, isLoading, isError } = useQuery({
-  queryKey: useEndpointScopedKey([
+// The key is built from the current props, so navigating between /server
+// pages reuses this component but never serves one page's payload (or writes
+// it into another page's cache entry). Enabled only while connected, so a
+// disconnect cannot fire an unprefixed request against our own origin.
+const { data, isLoading, isError, refetch } = useQuery({
+  queryKey: computed(() => [
     ...queryKeys.serverEndpoint,
     props.endpoint.method,
     props.endpoint.path,
+    endpointStore.selectedEndpoint,
   ]),
   queryFn: async () => {
     const path = props.endpoint.path.replace(/^\/+/, '')
     return useRequest().get(path).json<unknown>()
   },
+  enabled: computed(() => !!endpointStore.currentEndpoint),
   refetchInterval: 10_000,
 })
 
 const expanded = ref(false)
+watch(
+  () => props.endpoint.path,
+  () => {
+    expanded.value = false
+  },
+)
 const entries = computed(() => flattenJsonEntries(data.value))
 const visibleEntries = computed(() =>
   props.showAll || expanded.value ? entries.value : entries.value.slice(0, 12),
@@ -48,27 +61,48 @@ const visibleEntries = computed(() =>
       </p>
     </div>
 
-    <div v-if="isLoading" class="flex items-center justify-center py-3">
+    <div
+      v-if="isLoading && entries.length === 0"
+      class="flex items-center justify-center py-3"
+    >
       <span class="loading loading-sm loading-ring text-primary" />
     </div>
-    <p v-else-if="isError" class="text-xs text-error">
-      {{ t('schemaStatusFailed') }}
-    </p>
-    <p v-else-if="entries.length === 0" class="text-xs opacity-50">
-      {{ t('noData') }}
-    </p>
-    <dl v-else class="grid grid-cols-1 gap-x-3 gap-y-1 text-xs">
-      <template v-for="entry in visibleEntries" :key="entry.key">
-        <div class="flex min-w-0 items-start justify-between gap-3">
-          <dt class="min-w-0 font-mono break-words opacity-50">
-            {{ entry.key }}
-          </dt>
-          <dd class="min-w-0 text-right break-words">
-            {{ entry.value || '-' }}
-          </dd>
-        </div>
-      </template>
-    </dl>
+
+    <!-- A failed background poll keeps the last values; the badge and the
+         refresh button are added on top instead of blanking the card. -->
+    <template v-else>
+      <dl
+        v-if="entries.length"
+        class="grid grid-cols-1 gap-x-3 gap-y-1 text-xs"
+      >
+        <template v-for="entry in visibleEntries" :key="entry.key">
+          <div class="flex min-w-0 items-start justify-between gap-3">
+            <dt class="min-w-0 font-mono break-words opacity-50">
+              {{ entry.key }}
+            </dt>
+            <dd class="min-w-0 text-right break-words">
+              {{ entry.value || '-' }}
+            </dd>
+          </div>
+        </template>
+      </dl>
+      <p v-else-if="!isError" class="text-xs opacity-50">{{ t('noData') }}</p>
+
+      <div
+        v-if="isError"
+        class="flex items-center justify-between gap-2 rounded-lg bg-error/10 px-2 py-1"
+      >
+        <span class="badge border-none badge-sm badge-error">
+          {{ t('schemaStatusFailed') }}
+        </span>
+        <button
+          class="cursor-pointer border-none bg-transparent p-0 text-xs font-medium text-primary hover:underline"
+          @click="refetch()"
+        >
+          {{ t('retry') }}
+        </button>
+      </div>
+    </template>
 
     <button
       v-if="!showAll && entries.length > 12"

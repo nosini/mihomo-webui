@@ -46,6 +46,7 @@ useHead({
 
     <ServerStatusCard
       v-else-if="endpoint"
+      :key="`${endpoint.method}:${endpoint.path}`"
       :endpoint="endpoint"
       show-all
       class="animate-fade-slide-in"
