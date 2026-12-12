@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ConfigPatchInput } from '~/composables/useQueries'
 import type { Config } from '~/types'
 import { useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
@@ -107,9 +108,9 @@ async function onSchemaFieldCommit(name: string, value: unknown) {
   if (name.startsWith('tun.')) tunBusy.value = true
   try {
     await updateConfigMutation.mutateAsync({
-      key: key as keyof Config,
-      value: patchValue as any,
-    })
+      key,
+      value: patchValue,
+    } as ConfigPatchInput)
     // Same side-effect as the legacy form's saveMode: existing connections
     // re-route under the new running mode.
     if (name === 'mode') proxiesStore.closeAllConnections()
