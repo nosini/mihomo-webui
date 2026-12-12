@@ -1,5 +1,5 @@
 // The document served by GET /schema on mihomo builds that describe
-// themselves (see mihomo's docs/development.md). Stock mihomo returns 404 and
+// themselves (see mihomo's docs/schema.md). Stock mihomo returns 404 and
 // the UI falls back to the bundled meta-json-schema.
 import type { ConfigJsonSchema } from '~/utils/configSchema'
 

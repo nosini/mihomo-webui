@@ -19,7 +19,12 @@ function onUpdate(field: SchemaFormField, value: unknown) {
 }
 
 function fieldKey(field: SchemaFormField): string {
-  return `${field.name}:${props.revisions?.[field.name] ?? 0}`
+  // Object.hasOwn: a key named like a prototype member has no revision yet.
+  const revisions = props.revisions ?? {}
+  const revision = Object.hasOwn(revisions, field.name)
+    ? (revisions[field.name] ?? 0)
+    : 0
+  return `${field.name}:${revision}`
 }
 </script>
 

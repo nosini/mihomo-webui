@@ -28,6 +28,8 @@ describe('utils/serverEndpoints', () => {
       expect(isValidEndpointPath('')).toBe(false)
       expect(isValidEndpointPath('//process-lookup')).toBe(false)
       expect(isValidEndpointPath('/a//b')).toBe(false)
+      expect(isValidEndpointPath('/%2f/foo')).toBe(false)
+      expect(isValidEndpointPath('/a/%2F/b')).toBe(false)
     })
 
     it('rejects schemes, so an absolute URL cannot be smuggled in', () => {

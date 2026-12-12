@@ -9,7 +9,7 @@ const ACTION_METHODS = new Set(['post', 'put', 'patch', 'delete'])
 // the URL parser resolves the joined string: a scheme, traversal segments, a
 // query or a fragment would send the bearer credentials somewhere else.
 export function isValidEndpointPath(path: string): boolean {
-  if (!path.startsWith('/') || path.includes('//')) return false
+  if (!path.startsWith('/')) return false
   let decoded: string
   try {
     decoded = decodeURIComponent(path)
@@ -18,7 +18,7 @@ export function isValidEndpointPath(path: string): boolean {
   }
   // Check the decoded form too: %2e, %2f and %5c re-encode the same traps.
   return [path, decoded].every((variant) => {
-    if (/[:?#\s\\]/.test(variant)) return false
+    if (variant.includes('//') || /[:?#\s\\]/.test(variant)) return false
     return variant.split('/').every((segment) => {
       return segment !== '.' && segment !== '..'
     })

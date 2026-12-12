@@ -89,10 +89,11 @@ const tunBusy = ref(false)
 const queryClient = useQueryClient()
 
 function bumpSyncRevision(name: string) {
-  syncRevisions.value = {
-    ...syncRevisions.value,
-    [name]: (syncRevisions.value[name] ?? 0) + 1,
-  }
+  // Object.hasOwn: a key named like a prototype member starts at 0.
+  const current = Object.hasOwn(syncRevisions.value, name)
+    ? (syncRevisions.value[name] ?? 0)
+    : 0
+  syncRevisions.value = { ...syncRevisions.value, [name]: current + 1 }
 }
 
 async function onSchemaFieldCommit(name: string, value: unknown) {

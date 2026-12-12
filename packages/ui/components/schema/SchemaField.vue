@@ -145,7 +145,8 @@ function onNumber(event: Event) {
     toast.error(numberErrorMessage(result, props.schema))
     return
   }
-  commit(result.value)
+  // An unchanged value (e.g. 07890 over 7890) shows the canonical text again.
+  if (!commit(result.value)) target.value = textValue.value
 }
 
 function onArray(event: Event) {
