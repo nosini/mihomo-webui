@@ -47,4 +47,12 @@ describe('connections table initial column visibility', () => {
     expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.UlSpeed]).toBe(false)
     expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.SourceIP]).toBe(false)
   })
+
+  it('includes Linux attribution and outbound DNS columns disabled by default', () => {
+    expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.WineProcess]).toBe(false)
+    expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.FlatpakApp]).toBe(false)
+    expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.SystemdUnit]).toBe(false)
+    expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundDNS]).toBe(false)
+    expect(v[CONNECTIONS_TABLE_ACCESSOR_KEY.CgroupPath]).toBe(false)
+  })
 })

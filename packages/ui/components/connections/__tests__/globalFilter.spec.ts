@@ -92,4 +92,23 @@ describe('connectionMatchesGlobalFilter', () => {
     expect(connectionMatchesGlobalFilter(conn, '')).toBe(true)
     expect(connectionMatchesGlobalFilter(conn, '   ')).toBe(true)
   })
+
+  it('matches by Wine process, Flatpak app, systemd unit, cgroup path and outbound DNS', () => {
+    const conn = createConnection({
+      metadata: {
+        wineProcess: 'example.exe',
+        wineProcessPath: 'C:\\Program Files\\Example\\example.exe',
+        flatpakApp: 'org.example.App',
+        systemdUnit: 'backup.service',
+        cgroupPath: '/user.slice/user-1000.slice/app.scope',
+        outboundDns: { server: 'udp://10.0.0.53' },
+      },
+    })
+    expect(connectionMatchesGlobalFilter(conn, 'example.exe')).toBe(true)
+    expect(connectionMatchesGlobalFilter(conn, 'program files')).toBe(true)
+    expect(connectionMatchesGlobalFilter(conn, 'org.example.app')).toBe(true)
+    expect(connectionMatchesGlobalFilter(conn, 'backup.service')).toBe(true)
+    expect(connectionMatchesGlobalFilter(conn, 'app.scope')).toBe(true)
+    expect(connectionMatchesGlobalFilter(conn, '10.0.0.53')).toBe(true)
+  })
 })

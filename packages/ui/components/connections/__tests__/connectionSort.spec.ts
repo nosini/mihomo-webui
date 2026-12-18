@@ -53,6 +53,11 @@ const sortColumns = [
   'Host',
   'Type',
   'Process',
+  'WineProcess',
+  'FlatpakApp',
+  'SystemdUnit',
+  'OutboundDNS',
+  'CgroupPath',
   'SourceIP',
 ]
 
@@ -92,6 +97,11 @@ describe('sortConnections', () => {
           host: 'a.example.com',
           type: 'HTTP',
           process: 'a',
+          wineProcess: 'alpha.exe',
+          flatpakApp: 'com.example.Alpha',
+          systemdUnit: 'alpha.service',
+          outboundDns: { server: 'udp://10.0.0.1:53' },
+          cgroupPath: '/user.slice/a',
           sourceIP: '10.0.0.1',
         },
       })
@@ -105,6 +115,11 @@ describe('sortConnections', () => {
           host: 'z.example.com',
           type: 'SOCKS5',
           process: 'z',
+          wineProcess: 'zeta.exe',
+          flatpakApp: 'org.example.Zeta',
+          systemdUnit: 'zeta.service',
+          outboundDns: { server: 'udp://10.0.0.9:53' },
+          cgroupPath: '/user.slice/z',
           sourceIP: '10.0.0.2',
         },
       })

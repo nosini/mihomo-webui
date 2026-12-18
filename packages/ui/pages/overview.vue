@@ -611,6 +611,9 @@ watch(
       <LatencyCard />
     </div>
 
+    <!-- Process Lookup Health (shown when backend exposes GET /process-lookup) -->
+    <ProcessLookupCard />
+
     <!-- Network Topology -->
     <div class="rounded-xl border border-base-content/10 bg-base-200 p-4">
       <div

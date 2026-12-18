@@ -62,6 +62,7 @@ export enum ROUTES {
   Conns = '/connections',
   Log = '/logs',
   Config = '/config',
+  ProcessLookup = '/process-lookup',
   Setup = '/setup',
 }
 
@@ -184,6 +185,11 @@ export enum CONNECTIONS_TABLE_ACCESSOR_KEY {
   ID = 'ID',
   Type = 'type',
   Process = 'process',
+  WineProcess = 'wineProcess',
+  FlatpakApp = 'flatpakApp',
+  SystemdUnit = 'systemdUnit',
+  OutboundDNS = 'outboundDns',
+  CgroupPath = 'cgroupPath',
   Host = 'host',
   SniffHost = 'sniffHost',
   Rule = 'rule',

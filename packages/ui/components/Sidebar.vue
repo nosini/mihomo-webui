@@ -6,6 +6,7 @@ import {
   IconChartAreaLine,
   IconChevronsLeft,
   IconChevronsRight,
+  IconCpu,
   IconFileCode,
   IconFileStack,
   IconGlobe,
@@ -23,6 +24,7 @@ import { toast } from 'vue-sonner'
 import { useMenuKeyboard } from '~/composables/useMenuKeyboard'
 import {
   useConfigQuery,
+  useProcessLookupQuery,
   useUpdateConfigMutation,
 } from '~/composables/useQueries'
 import { orderProxyModes } from '~/utils'
@@ -33,6 +35,7 @@ const configStore = useConfigStore()
 const proxiesStore = useProxiesStore()
 const { hasAgent, hasFeature } = useControlInfo()
 const configActions = useConfigActions()
+const { data: processLookup } = useProcessLookupQuery()
 
 const navItems = computed(() => {
   const items = [
@@ -44,6 +47,13 @@ const navItems = computed(() => {
     { href: '/logs', name: t('logs'), icon: IconFileStack },
     { href: '/config', name: t('config'), icon: IconSettings },
   ]
+  if (processLookup.value) {
+    items.push({
+      href: '/process-lookup',
+      name: t('processLookup'),
+      icon: IconCpu,
+    })
+  }
   if (hasFeature('profiles')) {
     items.push({ href: '/profiles', name: t('profiles'), icon: IconFileCode })
   }

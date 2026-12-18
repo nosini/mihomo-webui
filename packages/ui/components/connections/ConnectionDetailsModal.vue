@@ -227,6 +227,80 @@ defineExpose({
           <div class="min-w-0 break-all text-base-content">
             {{ connection.metadata.uid || '-' }}
           </div>
+          <template v-if="connection.metadata.wineProcess">
+            <div class="text-base-content/60">{{ t('wineProcess') }}</div>
+            <div class="min-w-0 break-all text-base-content">
+              {{ connection.metadata.wineProcess }}
+            </div>
+          </template>
+          <template v-if="connection.metadata.wineProcessPath">
+            <div class="text-base-content/60">{{ t('wineProcessPath') }}</div>
+            <div class="min-w-0 font-mono text-xs break-all text-base-content">
+              {{ connection.metadata.wineProcessPath }}
+            </div>
+          </template>
+          <template v-if="connection.metadata.flatpakApp">
+            <div class="text-base-content/60">{{ t('flatpakApp') }}</div>
+            <div class="min-w-0 font-mono text-xs break-all text-base-content">
+              {{ connection.metadata.flatpakApp }}
+            </div>
+          </template>
+          <template v-if="connection.metadata.systemdUnit">
+            <div class="text-base-content/60">{{ t('systemdUnit') }}</div>
+            <div class="min-w-0 font-mono text-xs break-all text-base-content">
+              {{ connection.metadata.systemdUnit }}
+            </div>
+          </template>
+          <template v-if="connection.metadata.cgroupPath">
+            <div class="text-base-content/60">{{ t('cgroupPath') }}</div>
+            <div class="min-w-0 font-mono text-xs break-all text-base-content">
+              {{ connection.metadata.cgroupPath }}
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Outbound DNS -->
+      <div
+        v-if="connection.metadata.outboundDns"
+        class="rounded-lg border border-base-content/8 bg-base-200/80 p-3"
+      >
+        <div class="mb-2 text-sm font-semibold text-primary">
+          {{ t('outboundDns') }}
+        </div>
+        <div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <div class="text-base-content/60">
+            {{ t('outboundDnsServer') }}
+          </div>
+          <div class="min-w-0 font-mono break-all text-base-content">
+            {{ connection.metadata.outboundDns.server || '-' }}
+          </div>
+          <template v-if="connection.metadata.outboundDns.localAddr">
+            <div class="text-base-content/60">
+              {{ t('outboundDnsLocalAddr') }}
+            </div>
+            <div class="min-w-0 font-mono break-all text-base-content">
+              {{ connection.metadata.outboundDns.localAddr }}
+            </div>
+          </template>
+          <template v-if="connection.metadata.outboundDns.interface">
+            <div class="text-base-content/60">
+              {{ t('outboundDnsInterface') }}
+            </div>
+            <div class="min-w-0 font-mono break-all text-base-content">
+              {{ connection.metadata.outboundDns.interface }}
+            </div>
+          </template>
+          <div class="text-base-content/60">
+            {{ t('outboundDnsCached') }}
+          </div>
+          <div class="min-w-0 break-all text-base-content">
+            {{
+              connection.metadata.outboundDns.cached
+                ? t('processLookupYes')
+                : t('processLookupNo')
+            }}
+          </div>
         </div>
       </div>
 

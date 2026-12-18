@@ -1,6 +1,7 @@
-import type { Config, Rule, RuleProvider } from '~/types'
+import type { Config, ProcessLookupHealth, Rule, RuleProvider } from '~/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { createManagedEndpointCheck } from '~/utils/managedEndpoint'
+import { isNotFoundError, isProcessLookupHealth } from '~/utils/processLookup'
 import { toggleRuleDisabledAPI, useMockMode, useRequest } from './useApi'
 import { useControlApi } from './useControlApi'
 import { useControlInfo } from './useControlInfo'
@@ -23,6 +24,7 @@ export const queryKeys = {
   ruleProviders: ['rule-providers'] as const,
   config: ['config'] as const,
   version: ['version'] as const,
+  processLookup: ['process-lookup'] as const,
 }
 
 // Scope a query to the current endpoint so switching endpoints refetches
@@ -190,5 +192,38 @@ export function useVersionQuery() {
         .json<{ version: string }>()
       return version
     },
+  })
+}
+
+// ============== Process Lookup ==============
+
+export async function fetchProcessLookupHealth(
+  get: (url: string) => { json: () => Promise<unknown> },
+): Promise<ProcessLookupHealth | null> {
+  try {
+    const data = await get('process-lookup').json()
+    return isProcessLookupHealth(data) ? data : null
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      return null
+    }
+    throw err
+  }
+}
+
+export function useProcessLookupQuery(options?: {
+  refetchInterval?: number | false
+}) {
+  const endpointStore = useEndpointStore()
+
+  return useQuery({
+    queryKey: useEndpointScopedKey(queryKeys.processLookup),
+    enabled: computed(() => !!endpointStore.currentEndpoint || useMockMode()),
+    queryFn: async () => {
+      const request = useRequest()
+      return fetchProcessLookupHealth((url) => request.get(url))
+    },
+    retry: (failureCount, err) => !isNotFoundError(err) && failureCount < 1,
+    refetchInterval: options?.refetchInterval ?? false,
   })
 }

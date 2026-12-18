@@ -198,6 +198,81 @@ const allColumns: ConnectionColumn[] = [
     groupValue: (conn: Connection) => getProcess(conn),
   },
   {
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.WineProcess,
+    key: 'wineProcess',
+    groupable: true,
+    sortable: true,
+    sortId: 'WineProcess',
+    render: (conn: Connection) => {
+      const name = conn.metadata.wineProcess || '-'
+      return h(
+        'span',
+        { title: conn.metadata.wineProcessPath || undefined },
+        name,
+      )
+    },
+    renderText: (conn: Connection) => conn.metadata.wineProcess || '-',
+    groupValue: (conn: Connection) => conn.metadata.wineProcess || '-',
+  },
+  {
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.FlatpakApp,
+    key: 'flatpakApp',
+    groupable: true,
+    sortable: true,
+    sortId: 'FlatpakApp',
+    render: (conn: Connection) => conn.metadata.flatpakApp || '-',
+    groupValue: (conn: Connection) => conn.metadata.flatpakApp || '-',
+  },
+  {
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.SystemdUnit,
+    key: 'systemdUnit',
+    groupable: true,
+    sortable: true,
+    sortId: 'SystemdUnit',
+    render: (conn: Connection) => conn.metadata.systemdUnit || '-',
+    groupValue: (conn: Connection) => conn.metadata.systemdUnit || '-',
+  },
+  {
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.OutboundDNS,
+    key: 'outboundDns',
+    groupable: true,
+    sortable: true,
+    sortId: 'OutboundDNS',
+    render: (conn: Connection) => {
+      const dns = conn.metadata.outboundDns
+      if (!dns?.server) return '-'
+      const parts = [dns.server]
+      if (dns.interface) parts.push(dns.interface)
+      if (dns.localAddr) parts.push(dns.localAddr)
+      if (dns.cached) parts.push(t('outboundDnsCached'))
+      const label = dns.cached
+        ? `${dns.server} (${t('outboundDnsCached').toLowerCase()})`
+        : dns.server
+      return h(
+        'span',
+        { title: parts.length > 1 ? parts.join(' · ') : undefined },
+        label,
+      )
+    },
+    renderText: (conn: Connection) => {
+      const dns = conn.metadata.outboundDns
+      if (!dns?.server) return '-'
+      return dns.cached
+        ? `${dns.server} (${t('outboundDnsCached').toLowerCase()})`
+        : dns.server
+    },
+    groupValue: (conn: Connection) => conn.metadata.outboundDns?.server || '-',
+  },
+  {
+    id: CONNECTIONS_TABLE_ACCESSOR_KEY.CgroupPath,
+    key: 'cgroupPath',
+    groupable: true,
+    sortable: true,
+    sortId: 'CgroupPath',
+    render: (conn: Connection) => conn.metadata.cgroupPath || '-',
+    groupValue: (conn: Connection) => conn.metadata.cgroupPath || '-',
+  },
+  {
     id: CONNECTIONS_TABLE_ACCESSOR_KEY.Host,
     key: 'host',
     groupable: true,

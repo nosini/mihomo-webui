@@ -2,6 +2,7 @@
 import type { MobileNavReselectDetail } from '~/constants'
 import {
   IconChartAreaLine,
+  IconCpu,
   IconFileStack,
   IconGlobe,
   IconHome,
@@ -12,11 +13,13 @@ import {
   IconSettings,
   IconX,
 } from '@tabler/icons-vue'
+import { useProcessLookupQuery } from '~/composables/useQueries'
 import { MOBILE_NAV_RESELECT_EVENT, ROUTES } from '~/constants'
 
 const { t } = useI18n()
 const route = useRoute()
 const { hasAgent } = useControlInfo()
+const { data: processLookup } = useProcessLookupQuery()
 
 // Primary 4 nav items (around the FAB)
 const primaryItems = computed(() => [
@@ -36,6 +39,13 @@ const secondaryItems = computed(() => {
     { href: '/logs', name: t('logs'), icon: IconFileStack },
     { href: '/config', name: t('config'), icon: IconSettings },
   ]
+  if (processLookup.value) {
+    items.push({
+      href: '/process-lookup',
+      name: t('processLookup'),
+      icon: IconCpu,
+    })
+  }
   // Desktop/server only: keep the Control Center reachable on narrow viewports
   // (e.g. a phone hitting the server-mode dashboard). Hidden in the plain web
   // dashboard, mirroring the desktop Sidebar gate.

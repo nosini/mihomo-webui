@@ -36,6 +36,31 @@ export function sortConnections(
           b.metadata.process || '',
         )
         break
+      case 'WineProcess':
+        comparison = (a.metadata.wineProcess || '').localeCompare(
+          b.metadata.wineProcess || '',
+        )
+        break
+      case 'FlatpakApp':
+        comparison = (a.metadata.flatpakApp || '').localeCompare(
+          b.metadata.flatpakApp || '',
+        )
+        break
+      case 'SystemdUnit':
+        comparison = (a.metadata.systemdUnit || '').localeCompare(
+          b.metadata.systemdUnit || '',
+        )
+        break
+      case 'OutboundDNS':
+        comparison = (a.metadata.outboundDns?.server || '').localeCompare(
+          b.metadata.outboundDns?.server || '',
+        )
+        break
+      case 'CgroupPath':
+        comparison = (a.metadata.cgroupPath || '').localeCompare(
+          b.metadata.cgroupPath || '',
+        )
+        break
       case 'SourceIP':
         comparison = (a.metadata.sourceIP || '').localeCompare(
           b.metadata.sourceIP || '',

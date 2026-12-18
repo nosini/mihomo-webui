@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 import {
   applyConfigPatch,
+  fetchProcessLookupHealth,
   useEndpointScopedKey,
   useUpdateConfigMutation,
 } from '../useQueries'
@@ -283,6 +284,66 @@ describe('composables/useQueries', () => {
       ).resolves.toBeUndefined()
       expect(warn).toHaveBeenCalled()
       warn.mockRestore()
+    })
+  })
+
+  describe('fetchProcessLookupHealth', () => {
+    const sampleHealth = {
+      supported: true,
+      bpfOnly: true,
+      mapPath: '/run/mihomo-bpf/conn_owners',
+      maps: { open: true, abiVersion: 2, execMapsOpen: true },
+      wine: { present: false, abiVersion: 0, stale: false },
+      cgroups: {
+        available: true,
+        mapOpen: true,
+        pathsMapOpen: true,
+        source: 'bpf',
+      },
+      counters: {
+        bpfHits: 10,
+        bpfMisses: 0,
+        procFallbacks: 0,
+        wineKnown: 0,
+        wineUnknown: 0,
+        wineStaleRefused: 0,
+        cgroupKnown: 10,
+        cgroupUnknown: 0,
+      },
+    }
+
+    it('returns the health snapshot when GET /process-lookup succeeds', async () => {
+      const get = vi.fn(() => ({ json: () => Promise.resolve(sampleHealth) }))
+      await expect(fetchProcessLookupHealth(get)).resolves.toEqual(sampleHealth)
+      expect(get).toHaveBeenCalledWith('process-lookup')
+    })
+
+    it('returns null when the backend answers 404 or 405', async () => {
+      const httpError = (status: number) =>
+        Object.assign(new Error(`HTTP ${status}`), { response: { status } })
+      const notFound = vi.fn(() => ({
+        json: () => Promise.reject(httpError(404)),
+      }))
+      const notAllowed = vi.fn(() => ({
+        json: () => Promise.reject(httpError(405)),
+      }))
+      await expect(fetchProcessLookupHealth(notFound)).resolves.toBeNull()
+      await expect(fetchProcessLookupHealth(notAllowed)).resolves.toBeNull()
+    })
+
+    it('returns null for an unexpected response shape', async () => {
+      const get = vi.fn(() => ({ json: () => Promise.resolve({}) }))
+      await expect(fetchProcessLookupHealth(get)).resolves.toBeNull()
+    })
+
+    it('rethrows non-404 errors', async () => {
+      const err = Object.assign(new Error('HTTP 500'), {
+        response: { status: 500 },
+      })
+      const get = vi.fn(() => ({
+        json: () => Promise.reject(err),
+      }))
+      await expect(fetchProcessLookupHealth(get)).rejects.toBe(err)
     })
   })
 })

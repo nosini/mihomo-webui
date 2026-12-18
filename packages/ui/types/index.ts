@@ -82,6 +82,13 @@ export interface RuleProvider {
   vehicleType: string
 }
 
+export interface OutboundDNS {
+  server?: string
+  localAddr?: string
+  interface?: string
+  cached?: boolean
+}
+
 export interface ConnectionRawMessage {
   id: string
   download: number
@@ -103,6 +110,12 @@ export interface ConnectionRawMessage {
     inboundUser: string
     process: string
     processPath: string
+    wineProcess?: string
+    wineProcessPath?: string
+    cgroupPath?: string
+    flatpakApp?: string
+    systemdUnit?: string
+    outboundDns?: OutboundDNS
     remoteDestination: string
     sniffHost: string
     sourceIP: string
@@ -111,6 +124,54 @@ export interface ConnectionRawMessage {
     specialRules: string
     uid: number
   }
+}
+
+export interface ProcessLookupMapsHealth {
+  open: boolean
+  abiVersion: number
+  error?: string
+  execMapsOpen: boolean
+  execMapsError?: string
+}
+
+export interface ProcessLookupCgroupHealth {
+  available: boolean
+  mapOpen: boolean
+  pathsMapOpen: boolean
+  mapError?: string
+  source: string
+  root?: string
+  knownCgroups?: number
+  rootError?: string
+}
+
+export interface ProcessLookupWineHealth {
+  present: boolean
+  abiVersion: number
+  heartbeatAgeSeconds?: number
+  stale: boolean
+}
+
+export interface ProcessLookupCounters {
+  bpfHits: number
+  bpfMisses: number
+  procFallbacks: number
+  wineKnown: number
+  wineUnknown: number
+  wineStaleRefused: number
+  cgroupKnown: number
+  cgroupUnknown: number
+}
+
+export interface ProcessLookupHealth {
+  supported: boolean
+  message?: string
+  bpfOnly: boolean
+  mapPath: string
+  maps: ProcessLookupMapsHealth
+  wine: ProcessLookupWineHealth
+  cgroups: ProcessLookupCgroupHealth
+  counters: ProcessLookupCounters
 }
 
 export type Connection = ConnectionRawMessage & {
@@ -174,6 +235,8 @@ export interface Config {
   'geodata-loader': string
   'tcp-concurrent': boolean
   'find-process-mode': string
+  'find-process-bpf-map'?: string
+  'find-process-bpf-only'?: boolean
   sniffing: boolean
   'global-client-fingerprint': boolean
 }

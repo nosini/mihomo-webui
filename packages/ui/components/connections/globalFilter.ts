@@ -19,6 +19,12 @@ export function connectionMatchesGlobalFilter(
     conn.metadata.remoteDestination,
     conn.metadata.sourceIP,
     conn.metadata.process,
+    conn.metadata.wineProcess,
+    conn.metadata.wineProcessPath,
+    conn.metadata.flatpakApp,
+    conn.metadata.systemdUnit,
+    conn.metadata.cgroupPath,
+    conn.metadata.outboundDns?.server,
     conn.rule,
     ...conn.chains,
   ]
